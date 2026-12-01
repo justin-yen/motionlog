@@ -1,0 +1,1426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotionLog Voice Workout Storyboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Voice-first workout storyboard. Signage Sprint tokens, same as the other design files:
+   ink type, one chrome-yellow sign per screen, completion blue for anything done. Light-only by design.
+   Everything renders from the STEPS / screen functions in the script at the bottom, so edits live in one place.
+   Frame IDs (A·06, B·12 …) are stable: use them when giving feedback. */
+:root {
+  --ink: #111827; --sign: #F8D966; --done: #4A6CF5; --paper: #FFFFFF;
+  --muted: #5F6676; --hair: #D9DCE4; --soft: #C9CDD6; --canvas: #ECEDEF; --inksoft: #4B5263; --inkmuted: #AEB4C2;
+  --font: "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif;
+  --z: .82;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+.page { max-width: 1760px; margin: 0 auto; padding: 48px 16px 96px; display: flex; flex-direction: column; gap: 56px; }
+.intro { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.intro .kicker { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.intro h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); font-weight: 800; letter-spacing: -.035em; line-height: 1; text-wrap: balance; }
+.intro p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--muted); max-width: 72ch; }
+.intro p b { color: var(--ink); }
+.stage { display: flex; flex-direction: column; gap: 24px; }
+.stage-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; flex-wrap: wrap; }
+.stage-head h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+.stage-head p { margin: 0; font-size: 15px; color: var(--muted); max-width: 80ch; line-height: 1.5; }
+
+/* ---------- controls ---------- */
+.controls { position: sticky; top: 0; z-index: 50; background: rgba(236,237,239,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); margin: -12px -16px 0; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; border-bottom: 1px solid var(--soft); }
+.seg-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg-ctl > span { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.tab { height: 40px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--ink); background: var(--paper); font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.tab[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tab .star { font-size: 10px; font-weight: 800; letter-spacing: .08em; background: var(--sign); color: var(--ink); border-radius: 6px; padding: 2px 6px; }
+.tab.small { height: 34px; font-size: 13px; padding: 0 11px; }
+.tab:focus-visible, .stepchip:focus-visible, .navbtn:focus-visible { outline: 3px solid var(--done); outline-offset: 2px; }
+
+/* ---------- direction summary ---------- */
+.dirsum { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; padding: 22px 24px; }
+.dirsum.pick { background: var(--sign); box-shadow: 6px 6px 0 var(--ink); margin-right: 6px; }
+@media (max-width: 860px) { .dirsum { grid-template-columns: 1fr; } }
+.dirsum h3 { margin: 0 0 6px; font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.dirsum .tag { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+.dirsum p { margin: 0; font-size: 15px; line-height: 1.55; }
+.rules { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 14.5px; line-height: 1.45; align-content: start; }
+.rules em { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding-top: 3px; white-space: nowrap; }
+
+/* ---------- storyboard grid ---------- */
+.row { display: flex; flex-wrap: wrap; gap: 44px 32px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
+figcaption { display: flex; flex-direction: column; gap: 8px; width: calc(390px * var(--z)); }
+figcaption .fid { display: flex; align-items: center; gap: 8px; }
+figcaption .fid code { font-family: var(--font); font-size: 12px; font-weight: 800; letter-spacing: .06em; background: var(--ink); color: var(--paper); border-radius: 6px; padding: 3px 7px; }
+figcaption b { font-size: 16.5px; font-weight: 800; letter-spacing: -.01em; }
+.say { display: grid; grid-template-columns: 44px 1fr; gap: 5px 8px; font-size: 13.5px; line-height: 1.45; }
+.say em { font-style: normal; font-weight: 800; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; padding-top: 2px; color: var(--muted); }
+.say .u { font-weight: 700; }
+.say .n { color: var(--muted); }
+.board .phone { zoom: var(--z); }
+
+/* ---------- walkthrough ---------- */
+.walk { display: grid; grid-template-columns: auto minmax(0, 560px); gap: 36px; align-items: start; }
+@media (max-width: 900px) { .walk { grid-template-columns: 1fr; } }
+.walk .panel { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 90px; }
+.walk .count { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.walk h3 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+.walk .say { grid-template-columns: 56px 1fr; font-size: 16px; gap: 10px 12px; }
+.walk .say em { font-size: 11.5px; padding-top: 4px; }
+.navrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.navbtn { height: 52px; padding: 0 20px; border-radius: 14px; border: 2px solid var(--ink); background: var(--paper); font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.navbtn.go { background: var(--sign); box-shadow: 4px 4px 0 var(--ink); }
+.navbtn:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.stepchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.stepchip { width: 36px; height: 32px; border-radius: 9px; border: 2px solid var(--ink); background: var(--paper); font-size: 13px; font-weight: 800; cursor: pointer; font-variant-numeric: tabular-nums; }
+.stepchip[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.kbdhint { font-size: 13px; color: var(--muted); font-weight: 600; }
+.kbdhint kbd { font-family: var(--font); font-weight: 800; border: 1.5px solid var(--soft); border-radius: 5px; padding: 0 5px; background: var(--paper); color: var(--ink); }
+
+/* ---------- compare table ---------- */
+.tablewrap { overflow-x: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; }
+table.cmp { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 14px 16px; border-top: 1px solid var(--hair); }
+table.cmp thead th { border-top: none; font-size: 18px; font-weight: 800; letter-spacing: -.01em; padding-top: 18px; }
+table.cmp thead th small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+table.cmp thead th.pick { background: var(--sign); }
+table.cmp td.pick { background: rgba(248,217,102,.22); }
+table.cmp tbody th { width: 150px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-top: 17px; }
+table.cmp ul { margin: 0; padding-left: 18px; }
+table.cmp li + li { margin-top: 4px; }
+.meter { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
+.meter i { width: 14px; height: 10px; border-radius: 3px; border: 2px solid var(--ink); }
+.meter i.on { background: var(--ink); }
+.verdict { background: var(--sign); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 var(--ink); margin-right: 6px; padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; max-width: 1100px; }
+.verdict h3 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.verdict p, .verdict li { font-size: 15px; line-height: 1.55; margin: 0; }
+.verdict ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- decisions ---------- */
+.qa { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.qcard { background: var(--paper); border: 2px solid var(--ink); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.qcard h4 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; display: flex; gap: 10px; }
+.qcard h4 span { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.qcard p, .qcard li { margin: 0; font-size: 14px; line-height: 1.5; }
+.qcard ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.qcard .alt { font-size: 13px; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 8px; }
+.states { display: flex; flex-wrap: wrap; gap: 18px; }
+.statecard { width: 390px; max-width: 100%; background: var(--paper); border: 2px solid var(--ink); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.statecard .dockdemo { position: relative; height: 92px; }
+.statecard .dockdemo .dockA { position: absolute; left: 0; right: 0; bottom: 0; }
+.statecard b { font-size: 15px; font-weight: 800; }
+.statecard small { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.statecard .mods { display: flex; flex-wrap: wrap; gap: 6px; }
+.mod { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--ink); border-radius: 999px; padding: 2px 8px; }
+
+.open-q { display: flex; flex-direction: column; gap: 10px; max-width: 1000px; counter-reset: q; padding: 0; margin: 0; list-style: none; }
+.open-q li { background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 14px 16px 14px 54px; position: relative; font-size: 15px; line-height: 1.5; }
+.open-q li::before { counter-increment: q; content: counter(q); position: absolute; left: 14px; top: 13px; width: 28px; height: 28px; border-radius: 50%; background: var(--sign); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+.open-q li b { display: block; }
+.open-q li span { color: var(--muted); }
+
+/* =========================================================
+   PHONE
+   ========================================================= */
+.phone { width: 390px; height: 844px; flex-shrink: 0; background: var(--paper); border-radius: 46px; position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 0 rgba(17,24,39,.06), 0 18px 40px -24px rgba(17,24,39,.35); }
+@media (max-width: 440px) { .board .phone { zoom: .8; } .walk .phone { zoom: .86; } figcaption { width: 312px; } }
+.status { height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 6px 34px 0 46px; font-size: 17px; font-weight: 700; position: relative; z-index: 9; }
+.status .r { display: flex; gap: 6px; align-items: center; }
+.status .r i { display: inline-block; width: 26px; height: 12px; border: 2px solid currentColor; border-radius: 4px; position: relative; }
+.status .r i::after { content: ""; position: absolute; inset: 1px 6px 1px 1px; background: currentColor; border-radius: 1px; }
+.status .r .mic-ind { width: 8px; height: 8px; border-radius: 50%; background: #F59E0B; border: none; }
+.status .r .mic-ind::after { display: none; }
+.screen { flex: 1; display: flex; flex-direction: column; padding: 0 24px; min-height: 0; position: relative; }
+.eyebrow { font-size: 14px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.display { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
+.label { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.label.m { color: var(--muted); }
+.rule { height: 2px; background: var(--ink); flex-shrink: 0; }
+.hair { height: 1px; background: var(--hair); flex-shrink: 0; }
+.card { background: var(--sign); border: 2px solid var(--ink); border-radius: 18px; box-shadow: 6px 6px 0 var(--ink); margin-right: 6px; }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--sign); font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.pill.ghost { background: var(--paper); }
+.pill.ink { background: var(--ink); color: var(--paper); }
+.pill.sm { height: 30px; padding: 0 11px; font-size: 12px; }
+.btn { height: 60px; border-radius: 16px; border: 2px solid var(--ink); background: var(--sign); box-shadow: 4px 4px 0 var(--ink); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; flex-shrink: 0; margin-right: 4px; }
+.btn.ink { background: var(--ink); color: var(--paper); box-shadow: 4px 4px 0 var(--sign); }
+.btn.ghost { background: var(--paper); box-shadow: none; }
+.btn.sm { height: 52px; font-size: 14px; }
+.link { font-size: 15px; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--sign); }
+.back { display: flex; align-items: center; gap: 4px; height: 44px; font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.num { font-variant-numeric: tabular-nums; }
+.nav { position: absolute; left: 24px; right: 24px; bottom: 26px; height: 72px; background: var(--ink); border-radius: 22px; display: flex; align-items: center; padding: 0 14px; gap: 6px; z-index: 3; }
+.nav span { flex: 1; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--paper); font-size: 15px; font-weight: 800; letter-spacing: .04em; border-radius: 13px; }
+.nav span.on { background: var(--sign); color: var(--ink); }
+.home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--ink); z-index: 20; }
+.phone.dark .home-ind, .phone.f-ink .home-ind, .phone.f-done .home-ind { background: var(--paper); }
+.ico { display: inline-flex; flex-shrink: 0; }
+.ico svg { width: 100%; height: 100%; }
+.iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; background: var(--paper); flex-shrink: 0; }
+.timer { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+
+/* status marks (shared with History) */
+.tk { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; }
+.tk.sm { width: 26px; height: 26px; }
+.tk.hit { background: var(--done) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/55% no-repeat; border-color: var(--done); }
+.tk.short { border-color: var(--done); background: linear-gradient(to top, var(--done) 50%, var(--paper) 50%); }
+.tk.skip { border: 2px dashed var(--soft); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA0AC' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M8 8l8 8M16 8l-8 8'/%3E%3C/svg%3E") center/60% no-repeat; }
+.tk.now { border-color: var(--ink); background: radial-gradient(circle, var(--ink) 5px, transparent 5.5px); }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
+.chip.hit { background: var(--done); color: #fff; }
+.chip.short { border: 2px solid var(--done); color: var(--done); }
+.chip.skip { border: 2px dashed var(--soft); color: var(--muted); }
+.chip.sym { background: var(--ink); color: var(--paper); }
+.chip.now { background: var(--ink); color: var(--paper); }
+.seg { display: flex; gap: 4px; }
+.seg i { flex: 1; height: 10px; border-radius: 3px; border: 2px solid var(--hair); }
+.seg i.h { background: var(--done); border-color: var(--done); }
+.seg i.s { border-color: var(--done); background: linear-gradient(to right, var(--done) 50%, var(--paper) 50%); }
+.seg i.x { border-style: dashed; border-color: var(--soft); }
+.seg i.p { border-color: var(--ink); background: repeating-linear-gradient(-45deg, var(--paper) 0 3px, rgba(17,24,39,.14) 3px 5px); }
+
+/* =========================================================
+   DIRECTION A · SET LADDER
+   ========================================================= */
+.target { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.target b { color: var(--ink); font-weight: 800; }
+.ladder { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; transition: opacity .2s; }
+.ladder.dimmed { opacity: .3; }
+.slot { height: 68px; border-radius: 16px; border: 2px solid var(--hair); display: grid; grid-template-columns: 58px 1fr auto; align-items: center; padding: 0 16px; gap: 8px; position: relative; }
+.slot .sl { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); line-height: 1.15; }
+.slot .sv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.slot .sv b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; display: flex; align-items: baseline; gap: 8px; }
+.slot .sv b small { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+.slot .sv b s { font-size: 16px; font-weight: 700; opacity: .7; text-decoration-thickness: 2px; }
+.slot .sv span { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot.todo .sv b { color: var(--soft); }
+.slot.todo .sv span { color: var(--soft); }
+.slot.now { border-color: var(--ink); }
+.slot.now .sv b { color: var(--muted); }
+.slot.now .sl { color: var(--ink); }
+.slot.done { background: var(--done); border-color: var(--done); color: #fff; }
+.slot.done .sl { color: rgba(255,255,255,.8); }
+.slot.short { border-color: var(--done); background: rgba(74,108,245,.1); }
+.slot.short .sl { color: var(--done); }
+.slot.short .sv b { color: var(--done); }
+.slot.skip { border: 2px dashed var(--soft); }
+.slot.skip .sv b { font-size: 17px; color: var(--muted); }
+.slot.pend { border: 2px dashed var(--done); background: rgba(74,108,245,.08); color: var(--done); }
+.slot.pend .sl { color: var(--done); }
+.slot.fresh { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--sign); }
+.slot .tag { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; }
+.slot.now .tag { background: var(--ink); color: var(--paper); }
+.slot.done .tag { background: rgba(255,255,255,.2); color: #fff; }
+.slot .ck { width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.22); display: inline-flex; align-items: center; justify-content: center; }
+.dockA { position: absolute; left: 16px; right: 16px; bottom: 26px; display: grid; grid-template-columns: 58px 1fr 58px; gap: 10px; align-items: end; z-index: 4; }
+.dk { height: 84px; border-radius: 18px; border: 2px solid var(--ink); background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.micbar { height: 84px; border-radius: 20px; border: 2px solid var(--ink); background: var(--sign); box-shadow: 5px 5px 0 var(--ink); margin-right: 5px; display: flex; align-items: center; gap: 10px; padding: 0 12px; position: relative; overflow: hidden; }
+.micbar .mc { width: 54px; height: 54px; border-radius: 50%; background: var(--ink); color: var(--sign); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; position: relative; }
+.micbar .mt { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden; }
+.micbar .mt b { font-size: 16px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.micbar .mt small { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.micbar .mt .wave { height: 18px; color: var(--sign); }
+.micbar .mt .wave i { width: 3px; }
+.micbar.listen, .micbar.think, .micbar.ask { background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--sign); }
+.micbar.listen .mc, .micbar.think .mc, .micbar.ask .mc { background: var(--sign); color: var(--ink); }
+.micbar.off { background: var(--paper); border-color: var(--soft); color: var(--muted); box-shadow: none; }
+.micbar.off .mc { background: var(--hair); color: var(--muted); }
+.micbar.err { background: var(--paper); }
+.micbar .ring { position: absolute; inset: -6px; border-radius: 50%; border: 3px solid var(--sign); animation: pulse 1.4s ease-out infinite; }
+.micbar .cd { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--sign); animation: drain 6s linear infinite; }
+.wave { display: inline-flex; gap: 3px; align-items: center; height: 28px; }
+.wave i { width: 4px; border-radius: 2px; background: currentColor; animation: wv 1s ease-in-out infinite; }
+.wave i:nth-child(1) { height: 8px; animation-delay: -.1s } .wave i:nth-child(2) { height: 20px; animation-delay: -.5s } .wave i:nth-child(3) { height: 14px; animation-delay: -.3s }
+.wave i:nth-child(4) { height: 26px; animation-delay: -.7s } .wave i:nth-child(5) { height: 12px; animation-delay: -.2s } .wave i:nth-child(6) { height: 22px; animation-delay: -.6s }
+.wave i:nth-child(7) { height: 10px; animation-delay: -.4s } .wave i:nth-child(8) { height: 18px; animation-delay: -.8s }
+.spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: sp .8s linear infinite; flex-shrink: 0; }
+@keyframes wv { 0%,100% { transform: scaleY(.45) } 50% { transform: scaleY(1) } }
+@keyframes sp { to { transform: rotate(360deg) } }
+@keyframes pulse { 0% { transform: scale(.85); opacity: .9 } 100% { transform: scale(1.35); opacity: 0 } }
+@keyframes drain { from { width: 100% } to { width: 0 } }
+@keyframes blink { 50% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.float { position: absolute; left: 24px; right: 24px; bottom: 128px; z-index: 5; }
+.live { background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px -12px rgba(17,24,39,.4); }
+.live .lh { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.live .lh .rec { width: 10px; height: 10px; border-radius: 50%; background: #E5484D; animation: blink 1.2s step-end infinite; }
+.live q { font-size: 24px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; quotes: "“" "”"; }
+.live q.m { color: var(--muted); font-size: 19px; font-weight: 700; }
+.caret { display: inline-block; width: 3px; height: 22px; background: var(--ink); vertical-align: -3px; margin-left: 3px; animation: blink 1s step-end infinite; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pchip { height: 32px; padding: 0 12px; border-radius: 10px; background: var(--done); color: #fff; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; }
+.pchip.ld { background: none; border: 2px dashed var(--done); color: var(--done); }
+.receipt { background: var(--ink); color: var(--paper); border-radius: 16px; padding: 12px 12px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.receipt .rt { display: flex; align-items: center; gap: 10px; }
+.receipt .rt .ok { width: 26px; height: 26px; border-radius: 50%; background: var(--done); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.receipt .rt b { flex: 1; font-size: 15px; font-weight: 800; line-height: 1.25; }
+.receipt .rt b s { opacity: .6; }
+.receipt .rb { display: flex; gap: 8px; }
+.receipt .rb span { height: 32px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--paper); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.receipt .vo { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--inkmuted); font-style: italic; }
+.receipt.err { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); }
+.receipt.err .rt .ok { background: var(--ink); color: var(--sign); }
+.receipt.err .rb span { border-color: var(--ink); }
+.receipt.err .vo { color: var(--muted); }
+.adv { margin-top: 14px; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; position: relative; overflow: hidden; }
+.adv .bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--ink); width: 60%; }
+.qcardA { background: var(--ink); color: var(--paper); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.qcardA .label { color: var(--sign); }
+.qcardA h4 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.03em; }
+.ans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ans span { height: 66px; border-radius: 14px; background: var(--paper); color: var(--ink); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 16px; font-weight: 800; line-height: 1.15; padding: 0 8px; }
+.dim { position: absolute; inset: 0; background: rgba(17,24,39,.45); z-index: 6; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 28px 28px 0 0; z-index: 7; padding: 10px 24px 34px; display: flex; flex-direction: column; border-top: 2px solid var(--ink); }
+.sheet.ink { background: var(--ink); color: var(--paper); border-top-color: var(--ink); }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--soft); align-self: center; margin-bottom: 14px; }
+.mv { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--hair); }
+.mv .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mv .t b { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.mv .t span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.mv .r { font-size: 16px; font-weight: 800; color: var(--done); font-variant-numeric: tabular-nums; }
+.mv.sel { border: 2px solid var(--ink); border-radius: 14px; padding: 11px 12px; margin: 4px -14px; }
+.mv.gone b, .mv.gone span { color: var(--soft); }
+.voline { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; font-weight: 600; font-style: italic; color: var(--muted); line-height: 1.4; }
+.sheet.ink .voline { color: var(--inkmuted); }
+.ptnote { border: 2px solid var(--inksoft); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.ptnote .label { color: var(--sign); }
+.ptnote p { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.stepper { height: 58px; border-radius: 14px; border: 2px solid var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stepper .pm { font-size: 22px; font-weight: 800; width: 28px; text-align: center; }
+.stepper s { font-size: 15px; color: var(--muted); margin-right: 6px; }
+.pain { position: relative; height: 12px; border-radius: 6px; border: 2px solid var(--ink); }
+.pain .fill { position: absolute; left: -2px; top: -2px; bottom: -2px; border-radius: 6px; border: 2px solid var(--ink); background: var(--sign); }
+.pain .th { position: absolute; top: 50%; width: 28px; height: 28px; margin-top: -14px; margin-left: -14px; border-radius: 50%; background: var(--ink); box-shadow: 2px 2px 0 var(--sign); }
+.paused { position: absolute; inset: 0; z-index: 6; background: rgba(255,255,255,.95); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 32px; text-align: center; }
+.paused .big { font-size: 76px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+
+/* =========================================================
+   DIRECTION B · COACH CHAT
+   ========================================================= */
+.livetag { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.livetag i { width: 8px; height: 8px; border-radius: 50%; background: #F59E0B; animation: blink 1.4s step-end infinite; }
+.livetag.muted { background: var(--paper); color: var(--muted); border: 2px solid var(--soft); }
+.livetag.muted i { background: var(--soft); animation: none; }
+.ctxB { margin-top: 10px; display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--hair); }
+.ctxB .t { flex: 1; min-width: 0; }
+.ctxB .t b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.minis { display: flex; gap: 4px; }
+.minis i { font-style: normal; width: 34px; height: 30px; border-radius: 8px; border: 2px solid var(--hair); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: var(--soft); font-variant-numeric: tabular-nums; }
+.minis i.d { background: var(--done); border-color: var(--done); color: #fff; }
+.minis i.n { border-color: var(--ink); color: var(--muted); }
+.minis i.x { border-style: dashed; border-color: var(--soft); }
+.minis i.pd { border: 2px dashed var(--done); color: var(--done); }
+.chat { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 12px 0 132px; overflow: hidden; min-height: 0; }
+.bub { max-width: 86%; border-radius: 18px; padding: 10px 14px; font-size: 15.5px; font-weight: 600; line-height: 1.35; }
+.bub.me { align-self: flex-end; background: var(--ink); color: var(--paper); border-bottom-right-radius: 6px; }
+.bub.me.live { background: var(--paper); color: var(--ink); border: 2px dashed var(--ink); }
+.bub.app { align-self: flex-start; background: #F3F4F6; border-bottom-left-radius: 6px; display: flex; flex-direction: column; gap: 8px; }
+.bub.app.big { font-size: 21px; font-weight: 800; letter-spacing: -.015em; line-height: 1.25; }
+.bub.sys { align-self: center; max-width: 100%; background: none; font-size: 12.5px; color: var(--muted); text-align: center; padding: 2px 10px; }
+.bub.faded { opacity: .45; }
+.rcard { border-radius: 12px; background: var(--done); color: #fff; padding: 9px 12px; font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; letter-spacing: 0; line-height: 1.3; }
+.rcard.pend { background: var(--paper); color: var(--done); border: 2px dashed var(--done); }
+.rcard.skip { background: var(--paper); color: var(--muted); border: 2px dashed var(--soft); }
+.rcard.ink { background: var(--ink); }
+.rcard s { opacity: .65; }
+.qr { display: flex; gap: 8px; flex-wrap: wrap; }
+.qr span { height: 36px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); display: inline-flex; align-items: center; font-size: 14px; font-weight: 800; }
+.tring { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--done); border-top-color: transparent; flex-shrink: 0; }
+.orbbar { position: absolute; left: 16px; right: 16px; bottom: 26px; z-index: 4; border-radius: 22px; border: 2px solid var(--ink); background: var(--paper); padding: 12px 12px 12px 14px; display: flex; align-items: center; gap: 12px; }
+.orb { width: 60px; height: 60px; border-radius: 50%; background: var(--sign); border: 2px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0; }
+.orb .ring { position: absolute; inset: -7px; border-radius: 50%; border: 3px solid var(--sign); animation: pulse 1.6s ease-out infinite; }
+.orb.mute { background: var(--hair); border-color: var(--soft); color: var(--muted); }
+.orb.think { background: var(--ink); color: var(--sign); }
+.orbbar .ot { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.orbbar .ot b { font-size: 16px; font-weight: 800; }
+.orbbar .ot small { font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.3; }
+.orbbar .ob { width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.typebar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; background: #D1D5DB; padding: 8px 4px 34px; display: flex; flex-direction: column; gap: 8px; }
+.typebar .in { margin: 0 8px; height: 46px; border-radius: 23px; background: var(--paper); border: 2px solid var(--ink); display: flex; align-items: center; padding: 0 6px 0 16px; font-size: 16px; font-weight: 700; gap: 8px; }
+.typebar .in span { flex: 1; }
+.typebar .in i { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); display: inline-flex; align-items: center; justify-content: center; color: var(--sign); }
+.kb { display: flex; flex-direction: column; gap: 9px; padding: 4px 3px 0; }
+.kb div { display: flex; gap: 5px; justify-content: center; }
+.kb b { width: 32px; height: 42px; border-radius: 6px; background: var(--paper); box-shadow: 0 1px 0 rgba(0,0,0,.25); display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 500; }
+.kb b.w { width: 180px; } .kb b.m { width: 48px; background: #ABB0BA; }
+
+/* =========================================================
+   DIRECTION C · GLANCE COACH
+   ========================================================= */
+.phone.f-sign { background: var(--sign); }
+.phone.f-ink { background: var(--ink); color: var(--paper); }
+.phone.f-done { background: var(--done); color: #fff; }
+.phone.f-grey { background: #E5E7EB; }
+.ctop { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.ctop .pill { background: transparent; border-color: currentColor; color: inherit; }
+.ctop .iconbtn { background: transparent; border-color: currentColor; color: inherit; }
+.cseg { display: flex; gap: 4px; margin-top: 10px; }
+.cseg i { flex: 1; height: 8px; border-radius: 3px; border: 2px solid currentColor; opacity: .3; }
+.cseg i.h { opacity: 1; background: currentColor; }
+.cseg i.p { opacity: 1; }
+.cseg i.x { border-style: dashed; }
+.cbody { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding-bottom: 170px; }
+.cbody .ce { font-size: 17px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .75; line-height: 1.25; }
+.giant { font-size: 120px; font-weight: 800; letter-spacing: -.06em; line-height: .9; font-variant-numeric: tabular-nums; }
+.giant small { font-size: 40px; letter-spacing: -.03em; }
+.huge { font-size: 54px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.cpips { display: flex; gap: 8px; margin-top: 14px; }
+.cpips i { font-style: normal; flex: 1; height: 54px; border-radius: 14px; border: 3px solid currentColor; opacity: .25; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; }
+.cpips i.on { opacity: 1; }
+.cpips i.d { opacity: 1; background: var(--done); border-color: var(--done); color: #fff; }
+.cpips i.pc { opacity: 1; border-style: dashed; }
+.cpips i.x { opacity: .5; border-style: dashed; }
+.cprompt { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 24px 40px; display: flex; flex-direction: column; gap: 10px; z-index: 4; }
+.cprompt .pq { display: flex; gap: 10px; align-items: flex-start; font-size: 21px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; }
+.cprompt .win { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.cprompt .win .wb { flex: 1; height: 8px; border-radius: 4px; background: currentColor; opacity: .2; position: relative; overflow: hidden; }
+.cprompt .win .wb::after { content: ""; position: absolute; inset: 0; right: 35%; background: currentColor; border-radius: 4px; }
+.phone.f-paper .cprompt { border-top: 2px solid var(--ink); }
+.phone.f-ink .cprompt, .phone.f-done .cprompt, .phone.f-sign .cprompt { border-top: 2px solid currentColor; }
+.halves { position: absolute; left: 0; right: 0; top: 120px; bottom: 0; display: grid; grid-template-rows: auto 1fr 1fr auto; z-index: 3; }
+.halves .hq { padding: 6px 24px 16px; }
+.halves .h { margin: 0 16px 12px; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 42px; font-weight: 800; letter-spacing: -.04em; line-height: 1; padding: 0 12px; }
+.halves .h small { font-size: 15px; font-weight: 700; letter-spacing: 0; opacity: .8; }
+.halves .h.a { background: var(--sign); color: var(--ink); }
+.halves .h.b { background: var(--paper); color: var(--ink); }
+.halves .ft { padding: 0 24px 40px; display: flex; flex-direction: column; gap: 8px; }
+.cbig-list { display: flex; flex-direction: column; gap: 14px; }
+.cbig-list div { display: flex; gap: 16px; align-items: baseline; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+.cbig-list div span { font-size: 46px; width: 34px; flex-shrink: 0; }
+.setup { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.setup .si { display: flex; gap: 14px; align-items: center; border: 2px solid var(--ink); border-radius: 16px; padding: 14px; }
+.setup .si .n { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--sign); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+.setup .si b { display: block; font-size: 17px; font-weight: 800; }
+.setup .si span { font-size: 14px; color: var(--muted); font-weight: 600; }
+.lvl { display: flex; gap: 3px; align-items: flex-end; height: 22px; }
+.lvl i { width: 6px; border-radius: 2px; background: var(--done); }
+
+/* review */
+.rv { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+.rv .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rv .nm { font-size: 16.5px; font-weight: 800; letter-spacing: -.01em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.blocks { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.blocks i { font-style: normal; min-width: 44px; height: 28px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; background: var(--done); color: #fff; }
+.blocks i.sh { background: rgba(74,108,245,.1); border: 2px solid var(--done); color: var(--done); }
+.blocks i.no { background: none; border: 2px dashed var(--soft); color: var(--muted); }
+.blocks em { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+.rv .sy { font-size: 13.5px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+.lrow { display: flex; align-items: center; gap: 10px; height: 46px; border-radius: 12px; padding: 0 12px; background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; position: relative; overflow: hidden; flex-shrink: 0; }
+.lrow .wave { height: 18px; color: var(--sign); margin-left: auto; }
+.lrow .wave i { width: 3px; }
+.lrow .cd { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--sign); animation: drain 6s linear infinite; }
+.sheet.ink .lrow { border: 2px solid var(--inksoft); }
+.micsq { width: 60px; height: 60px; border-radius: 16px; border: 2px solid var(--ink); background: var(--paper); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.blocks i.two { flex-direction: column; height: 40px; line-height: 1.05; gap: 1px; }
+.blocks i.two small { font-size: 10.5px; font-weight: 700; opacity: .9; }
+.blocks i.chg small { background: var(--sign); color: var(--ink); border-radius: 4px; padding: 0 4px; opacity: 1; }
+.pnote { border-left: 3px solid var(--done); padding: 2px 0 2px 10px; display: flex; flex-direction: column; gap: 3px; }
+.pnote .label { color: var(--done); }
+.pnote p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.toast { position: absolute; left: 24px; right: 24px; top: 60px; z-index: 8; background: var(--ink); color: var(--paper); border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; font-size: 14.5px; font-weight: 800; }
+.toast .ok { width: 24px; height: 24px; border-radius: 50%; background: var(--done); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.banner { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 700; margin-top: 10px; }
+
+/* Today rows (entry + saved) */
+.item { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--hair); }
+.item .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.item .name { font-size: 17.5px; font-weight: 800; letter-spacing: -.01em; }
+.item .meta { font-size: 14.5px; color: var(--muted); font-weight: 500; }
+.item .res { font-size: 18px; font-weight: 800; color: var(--done); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item .chev { width: 18px; height: 18px; color: var(--ink); }
+.startbtn { margin-top: 16px; height: 56px; border-radius: 14px; background: var(--ink); color: var(--paper); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 4px 4px 0 var(--paper); }
+.startbtn .mc { width: 30px; height: 30px; border-radius: 50%; background: var(--sign); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
+.callout { position: absolute; z-index: 9; background: var(--done); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .04em; border-radius: 10px; padding: 6px 10px; line-height: 1.3; max-width: 190px; }
+.callout::after { content: ""; position: absolute; width: 10px; height: 10px; background: var(--done); transform: rotate(45deg); }
+.callout.down::after { bottom: -5px; left: 26px; }
+.callout.up::after { top: -5px; left: 26px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="intro">
+    <div class="kicker">MotionLog · Design exploration · Voice-first workout</div>
+    <h1>Do Today’s Routine by voice.</h1>
+    <p>Three ways to run a whole workout by talking while MotionLog tracks the current move, the current set, what’s done, corrections, skips, symptoms and what’s left. Each direction is shown across the <b>same 17-step flow</b> with the same routine. Every frame has an ID such as <b>A·08</b>, so you can name it in feedback. <b>Direction A is recommended.</b> All three are kept here for comparison. This is design only: nothing here is built in the app yet.</p>
+    <p>Routine used throughout: <b>Band external rotation</b> 3 × 10 red band · <b>Wall slide, facing wall</b> 3 × 10 · <b>Wall slide, facing forward</b> 3 × 10 · <b>Side plank</b> 3 × 30 sec · <b>Dumbbell row</b> 3 × 12 at 10 lb. The two wall slides are there on purpose, to create a real ambiguity.</p>
+  </header>
+
+  <nav class="controls" aria-label="Storyboard controls">
+    <div class="seg-ctl" role="group" aria-label="Direction">
+      <span>Direction</span>
+      <button class="tab" data-dir="A">A · Set Ladder <span class="star">Pick</span></button>
+      <button class="tab" data-dir="B">B · Coach Chat</button>
+      <button class="tab" data-dir="C">C · Glance Coach</button>
+    </div>
+    <div class="seg-ctl" role="group" aria-label="View">
+      <span>View</span>
+      <button class="tab small" data-view="board">Storyboard</button>
+      <button class="tab small" data-view="walk">Walkthrough</button>
+      <button class="tab small" data-view="side">Side by side</button>
+    </div>
+    <div class="seg-ctl" role="group" aria-label="Frame size" id="sizectl">
+      <span>Size</span>
+      <button class="tab small" data-z=".6">S</button>
+      <button class="tab small" data-z=".82">M</button>
+      <button class="tab small" data-z="1">L</button>
+    </div>
+  </nav>
+
+  <section class="stage" id="dir-summary"></section>
+  <section class="stage" id="view"></section>
+
+  <section class="stage" id="compare">
+    <div class="stage-head"><h2>How the three compare</h2><p>These differ in who leads the conversation, when the mic is open, when data is committed, and what the screen puts first. They are not restyles of one design.</p></div>
+    <div class="tablewrap" id="cmp-table"></div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section class="stage" id="states">
+    <div class="stage-head"><h2>State language · Direction A</h2><p>Each state shows on screen. Sound and haptics add to the screen and never replace it. The mic bar is the one yellow sign on screen, so its colour and label always tell you what the app is doing.</p></div>
+    <div class="states" id="state-cards"></div>
+  </section>
+
+  <section class="stage" id="decisions">
+    <div class="stage-head"><h2>Design questions, resolved</h2><p>Answers are for the recommended direction (A). Where B or C would answer differently, that’s noted underneath.</p></div>
+    <div class="qa" id="qa"></div>
+  </section>
+
+  <section class="stage" id="edges">
+    <div class="stage-head"><h2>Edge states</h2><p>Recovery, offline use, red-flag symptoms and discarding. Shown in Direction A, but every direction needs them.</p></div>
+    <div class="row board" id="edge-row"></div>
+  </section>
+
+  <section class="stage" id="open">
+    <div class="stage-head"><h2>Open questions for you</h2><p>Still open. Decided since: auto-advance after 10 s (A·07); skipped moves count toward “Done for today” but stay dashed in History; an unfinished workout is saved automatically to its own day; per-set storage approved (schema in docs/prds/voice-workout-session.md); spoken replies on by default.</p></div>
+    <ol class="open-q" id="openq"></ol>
+  </section>
+</main>
+
+<script>
+/* =========================================================
+   ICONS
+   ========================================================= */
+const P = {
+  mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/>',
+  kb: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+  pause: '<path d="M8.5 5v14M15.5 5v14"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  undo: '<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9.5a5 5 0 0 1 0 10H11"/>',
+  spk: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  alert: '<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  offline: '<path d="M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.5a5 5 0 0 1 6 0M12 20h.01M3 3l18 18"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  head: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+};
+const I = (n, s = 20, sw = 2.4) => `<span class="ico" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg></span>`;
+const WAVE = `<span class="wave">${'<i></i>'.repeat(8)}</span>`;
+
+/* =========================================================
+   ROUTINE + SESSION STATE
+   ========================================================= */
+const R = [
+  { id: 'er',  name: 'Band external rotation',     short: 'Band rotation',   sets: 3, tgt: 10, unit: 'reps', extra: 'Red band' },
+  { id: 'wsw', name: 'Wall slide, facing wall',    short: 'Wall slide · wall',    sets: 3, tgt: 10, unit: 'reps' },
+  { id: 'wsf', name: 'Wall slide, facing forward', short: 'Wall slide · forward', sets: 3, tgt: 10, unit: 'reps' },
+  { id: 'sp',  name: 'Side plank',                 short: 'Side plank',      sets: 3, tgt: 30, unit: 'sec', ptNote: 'Stay in a comfortable range and avoid forcing through pain.' },
+  { id: 'row', name: 'Dumbbell row',               short: 'Dumbbell row',    sets: 3, tgt: 12, unit: 'reps', extra: '10 lb' },
+];
+const ex = id => R.find(e => e.id === id);
+const presc = e => `${e.sets} × ${e.tgt}${e.unit === 'sec' ? ' sec' : ''}${e.extra ? ' · ' + e.extra : ''}`;
+const E = (v, o = {}) => ({ v, ...o });
+const SK = { skip: true };
+
+/* One snapshot per moment in the story. Steps reference these. */
+const NOTE1 = 'Felt it more on the left side.';
+const ER3 = [E(10, { x: 'Red band', pain: 2, note: NOTE1 }), E(10, { x: 'Red band' }), E(8, { x: 'Red band', was: 10 })];
+const WSW3 = [E(10), E(10), E(10)];
+const SNAP = {
+  s2:  { t: '00:04', cur: 'er', work: {} },
+  s3:  { t: '00:41', cur: 'er', work: {} },
+  s6:  { t: '01:52', cur: 'er', work: { er: [E(10, { x: 'Red band', pain: 2, note: NOTE1 })] }, fresh: [0] },
+  s7:  { t: '06:40', cur: 'er', work: { er: [E(10, { x: 'Red band', pain: 2, note: NOTE1 }), E(10, { x: 'Red band' }), E(10, { x: 'Red band' })] }, fresh: [1, 2] },
+  s7b: { t: '12:20', cur: 'sp', work: { er: ER3, wsw: WSW3, sp: [E(30), E(25), E(15)] }, fresh: [0, 1, 2] },
+  s8:  { t: '06:47', cur: 'er', work: { er: ER3 }, fresh: [2] },
+  s9:  { t: '07:30', cur: 'er', work: { er: ER3 } },
+  s10: { t: '13:58', cur: 'sp', work: { er: ER3, wsw: WSW3 } },
+  s11: { t: '14:10', cur: 'sp', work: { er: ER3, wsw: WSW3 }, skip: { wsf: 1 } },
+  s12: { t: '15:02', cur: 'sp', work: { er: ER3, wsw: WSW3, sp: [E(30), SK, SK] }, skip: { wsf: 1 }, sym: { sp: 'Shoulder feels pinchy' } },
+  s13: { t: '18:20', cur: 'row', work: { er: ER3, wsw: WSW3, sp: [E(30), SK, SK] }, skip: { wsf: 1 }, sym: { sp: 'Shoulder feels pinchy' } },
+  s14: { t: '19:05', cur: 'row', work: { er: ER3, wsw: WSW3, sp: [E(30), SK, SK] }, skip: { wsf: 1 }, sym: { sp: 'Shoulder feels pinchy' } },
+};
+
+function exStatus(st, e) {
+  if (st.skip && st.skip[e.id]) return 'x';
+  const w = (st.work && st.work[e.id]) || [];
+  if (e.id === st.cur && w.length < e.sets) return 'p';
+  if (!w.length) return '';
+  const real = w.filter(s => !s.skip);
+  if (w.length >= e.sets && real.length === e.sets && real.every(s => s.v >= e.tgt)) return 'h';
+  return 's';
+}
+const segbar = st => `<div class="seg" aria-hidden="true">${R.map(e => `<i class="${exStatus(st, e)}"></i>`).join('')}</div>`;
+const fmtV = (e, v) => e.unit === 'sec' ? `${v}<small>sec</small>` : `${v}<small>reps</small>`;
+
+/* =========================================================
+   SHARED CHROME
+   ========================================================= */
+const statusBar = (o = {}) => `<div class="status"><span class="num">9:41</span><span class="r">${o.mic ? '<i class="mic-ind"></i>' : ''}<i></i></span></div>`;
+const phone = (inner, cls = '') => `<div class="phone ${cls}">${inner}<div class="home-ind"></div></div>`;
+
+/* =========================================================
+   DIRECTION A · SET LADDER
+   ========================================================= */
+function slotsA(st, e) {
+  const w = (st.work && st.work[e.id]) || [];
+  let out = '';
+  for (let i = 0; i < e.sets; i++) {
+    const s = w[i];
+    const fresh = st.fresh && st.fresh.includes(i) ? ' fresh' : '';
+    if (s && s.skip) {
+      out += `<div class="slot skip"><span class="sl">Set ${i + 1}</span><span class="sv"><b>Skipped</b></span><span class="tk sm skip"></span></div>`;
+    } else if (s) {
+      const short = s.v < e.tgt;
+      const meta = [s.x, s.pain != null ? `Pain ${s.pain}` : '', s.note ? '+ note' : '', s.manual ? 'Typed' : ''].filter(Boolean).join(' · ');
+      out += `<div class="slot ${short ? 'short' : 'done'}${fresh}"><span class="sl">Set ${i + 1}</span><span class="sv"><b>${fmtV(e, s.v)}${s.was ? `<s>${s.was}</s>` : ''}</b>${meta ? `<span>${meta}</span>` : ''}</span>${short ? '<span class="chip short">Short</span>' : `<span class="ck">${I('check', 16, 3)}</span>`}</div>`;
+    } else {
+      const isNow = e.id === st.cur && i === w.length;
+      out += `<div class="slot ${isNow ? 'now' : 'todo'}"><span class="sl">Set ${i + 1}${isNow ? '' : ''}</span><span class="sv"><b>${fmtV(e, e.tgt)}</b><span>target${e.extra ? ' · ' + e.extra : ''}</span></span>${isNow ? '<span class="tag">Now</span>' : ''}</div>`;
+    }
+  }
+  return out;
+}
+function micA(state) {
+  const m = {
+    idle:   `<div class="micbar"><span class="mc">${I('mic', 26)}</span><span class="mt"><b>Tap to talk</b><small>or hold it</small></span></div>`,
+    listen: `<div class="micbar listen"><span class="mc"><span class="ring"></span>${I('mic', 26)}</span><span class="mt"><b>Listening</b>${WAVE}</span></div>`,
+    think:  `<div class="micbar think"><span class="mc"><span class="spin"></span></span><span class="mt"><b>Thinking</b><small>Tap to cancel</small></span></div>`,
+    ask:    `<div class="micbar ask"><span class="mc"><span class="ring"></span>${I('mic', 26)}</span><span class="mt"><b>Answer · 6 s</b>${WAVE}</span><span class="cd"></span></div>`,
+    off:    `<div class="micbar off"><span class="mc">${I('mic', 26)}</span><span class="mt"><b>Mic off</b><small>Choose above</small></span></div>`,
+    err:    `<div class="micbar err"><span class="mc">${I('mic', 26)}</span><span class="mt"><b>Try again</b><small>or tap Type</small></span></div>`,
+    paused: `<div class="micbar off"><span class="mc">${I('pause', 22)}</span><span class="mt"><b>Paused</b></span></div>`,
+  };
+  return `<div class="dockA"><div class="dk">${I('kb', 24)}Type</div>${m[state] || m.idle}<div class="dk">${I('list', 24)}Moves</div></div>`;
+}
+function screenA(st, o = {}) {
+  const e = ex(st.cur);
+  const idx = R.indexOf(e);
+  const w = (st.work && st.work[e.id]) || [];
+  const setLine = w.length >= e.sets ? `All ${e.sets} sets` : `Set ${w.length + 1} of ${e.sets}`;
+  return phone(`
+    ${statusBar({ mic: o.mic === 'listen' || o.mic === 'ask' })}
+    <div class="screen">
+      <div class="topbar">
+        <span class="pill ghost sm">${I('x', 14, 3)}End</span>
+        <span class="timer">${st.t} · ${R.filter(x => ['h', 's', 'x'].includes(exStatus(st, x))).length}/5 moves</span>
+        <span class="iconbtn">${I('pause', 18, 3)}</span>
+      </div>
+      <div style="margin-top:8px">${segbar(st)}</div>
+      <div class="eyebrow" style="margin-top:20px">Move ${idx + 1} of 5 · ${setLine}</div>
+      <h1 class="display" style="font-size:${e.name.length > 18 ? 36 : 42}px;margin-top:6px">${e.name}</h1>
+      <div class="target">Target <b>${presc(e)}</b></div>
+      <div class="ladder ${o.dim ? 'dimmed' : ''}">${slotsA(st, e)}</div>
+      ${o.below || ''}
+    </div>
+    ${o.float ? `<div class="float">${o.float}</div>` : ''}
+    ${micA(o.mic || 'idle')}
+    ${o.overlay || ''}
+  `, o.cls || '');
+}
+const receipt = (text, vo, btns = ['undo', 'edit'], err = false) => `<div class="receipt ${err ? 'err' : ''}">
+  <div class="rt"><span class="ok">${err ? I('alert', 15, 2.6) : I('check', 15, 3)}</span><b>${text}</b></div>
+  ${vo ? `<div class="vo">${I('spk', 16, 2.2)}“${vo}”</div>` : ''}
+  <div class="rb">${btns.map(b => b === 'undo' ? `<span>${I('undo', 14, 2.6)}Undo</span>` : b === 'edit' ? `<span>${I('edit', 14, 2.6)}Edit</span>` : `<span>${b}</span>`).join('')}</div>
+</div>`;
+
+/* =========================================================
+   DIRECTION B · COACH CHAT
+   ========================================================= */
+function minisB(st, e, pendIdx = []) {
+  const w = (st.work && st.work[e.id]) || [];
+  let out = '';
+  for (let i = 0; i < e.sets; i++) {
+    const s = w[i];
+    if (s && s.skip) out += `<i class="x">–</i>`;
+    else if (s && pendIdx.includes(i)) out += `<i class="pd">${s.v}</i>`;
+    else if (s) out += `<i class="d">${s.v}</i>`;
+    else out += `<i class="${i === w.length && e.id === st.cur ? 'n' : ''}">${e.tgt}</i>`;
+  }
+  return `<div class="minis">${out}</div>`;
+}
+function screenB(st, o = {}) {
+  const e = ex(st.cur);
+  const idx = R.indexOf(e);
+  const muted = o.orb === 'mute';
+  const bubbles = (o.chat || []).map(b => {
+    if (b.sys) return `<div class="bub sys">${b.sys}</div>`;
+    if (b.me) return `<div class="bub me ${b.live ? 'live' : ''} ${b.faded ? 'faded' : ''}">${b.me}${b.live ? '<span class="caret"></span>' : ''}</div>`;
+    return `<div class="bub app ${b.big ? 'big' : ''} ${b.faded ? 'faded' : ''}">${b.app ? `<span>${b.app}</span>` : ''}${b.card || ''}${b.qr ? `<div class="qr">${b.qr.map(q => `<span>${q}</span>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const orbs = {
+    listen: { c: '', ring: true, t: 'Listening', s: 'Just talk. Say “pause” to stop listening.' },
+    live:   { c: '', ring: true, t: 'Hearing you…', s: 'Stop talking and I’ll reply.' },
+    think:  { c: 'think', ring: false, t: 'Thinking', s: 'Say “no, wait” to cancel.' },
+    ask:    { c: '', ring: true, t: 'Waiting for your answer', s: 'Other logging is on hold.' },
+    mute:   { c: 'mute', ring: false, t: 'Mic off', s: 'Tap Resume to keep going.' },
+    err:    { c: '', ring: true, t: 'Listening', s: 'It’s loud here. Headphones help.' },
+  };
+  const ob = orbs[o.orb || 'listen'];
+  return phone(`
+    ${statusBar({ mic: !muted })}
+    <div class="screen">
+      <div class="topbar">
+        <span class="pill ghost sm">${I('x', 14, 3)}End</span>
+        <span class="livetag ${muted ? 'muted' : ''}"><i></i>${muted ? 'Paused' : 'Mic on'} · ${st.t}</span>
+        <span class="iconbtn">${I('pause', 18, 3)}</span>
+      </div>
+      <div class="ctxB">
+        <div class="t"><span class="label m">Move ${idx + 1} of 5 · ${e.sets} × ${e.tgt}${e.unit === 'sec' ? ' sec' : ''}</span><b>${e.name}</b></div>
+        ${minisB(st, e, o.pend || [])}
+      </div>
+      <div style="margin-top:8px">${segbar(st)}</div>
+      <div class="chat">${bubbles}</div>
+    </div>
+    ${o.typing ? '' : `<div class="orbbar">
+      <span class="orb ${ob.c}">${ob.ring ? '<span class="ring"></span>' : ''}${ob.c === 'think' ? '<span class="spin"></span>' : I(muted ? 'pause' : 'mic', 26)}</span>
+      <span class="ot"><b>${ob.t}</b><small>${ob.s}</small></span>
+      ${muted ? `<span class="pill" style="height:48px;padding:0 18px">${I('play', 16, 3)}Resume</span>` : `<span class="ob">${I('kb', 22)}</span>`}
+    </div>`}
+    ${o.typing || ''}
+    ${o.overlay || ''}
+  `, o.cls || '');
+}
+
+/* =========================================================
+   DIRECTION C · GLANCE COACH
+   ========================================================= */
+function pipsC(st, e, pencil = []) {
+  const w = (st.work && st.work[e.id]) || [];
+  let out = '';
+  for (let i = 0; i < e.sets; i++) {
+    const s = w[i];
+    if (s && s.skip) out += `<i class="x">–</i>`;
+    else if (s && pencil.includes(i)) out += `<i class="pc">${s.v}</i>`;
+    else if (s) out += `<i class="d">${s.v}</i>`;
+    else out += `<i class="${i === w.length ? 'on' : ''}">${i + 1}</i>`;
+  }
+  return `<div class="cpips">${out}</div>`;
+}
+function cseg(st) {
+  return `<div class="cseg" aria-hidden="true">${R.map(e => { const s = exStatus(st, e); return `<i class="${s === 'h' || s === 's' ? 'h' : s}"></i>`; }).join('')}</div>`;
+}
+function screenC(st, o = {}) {
+  const field = o.field || 'paper';
+  const top = o.noTop ? '' : `<div class="ctop"><span class="pill sm">${I('x', 14, 3)}End</span><span class="timer">${st.t} · Move ${R.indexOf(ex(st.cur)) + 1}/5</span><span class="iconbtn">${I('pause', 18, 3)}</span></div>${cseg(st)}`;
+  const prompt = o.prompt ? `<div class="cprompt">
+      <div class="pq">${I('spk', 24, 2.4)}<span>“${o.prompt}”</span></div>
+      ${o.win ? `<div class="win">${I('mic', 16, 2.6)}<span>${o.win}</span><span class="wb"></span></div>` : ''}
+      ${o.hint ? `<div class="win" style="opacity:.75">${o.hint}</div>` : ''}
+    </div>` : '';
+  return phone(`
+    ${statusBar({ mic: !!o.win })}
+    <div class="screen">
+      ${top}
+      ${o.halves ? '' : `<div class="cbody" style="${o.bodyStyle || ''}">${o.body || ''}</div>`}
+    </div>
+    ${o.halves || prompt}
+    ${o.overlay || ''}
+  `, `f-${field} ${o.cls || ''}`);
+}
+const halvesC = (q, a, b, foot) => `<div class="halves">
+  <div class="hq">${q}</div>
+  <div class="h a">${a}</div>
+  <div class="h b">${b}</div>
+  <div class="ft">${foot || ''}</div>
+</div>`;
+
+/* =========================================================
+   SHARED SCREENS (entry, review, edit, saved, edge states)
+   ========================================================= */
+function todayScreen(dir, o = {}) {
+  const label = { A: 'Start workout', B: 'Start hands-free', C: 'Start guided workout' }[dir];
+  const sub = { A: 'Tap the mic and say what you did', B: 'Mic stays on until you pause or finish', C: 'Prop your phone up · I’ll lead' }[dir];
+  const rows = R.map(e => `<div class="item"><span class="tk"></span><span class="txt"><span class="name">${e.name}</span><span class="meta">${presc(e)}</span></span><span class="chev">${I('chev', 18, 2.6)}</span></div>`).join('');
+  return phone(`
+    ${statusBar()}
+    <div class="screen">
+      <div class="topbar"><span class="eyebrow">Tue · Nov 17</span><span class="pill ghost">${I('edit', 13, 2.8)}Edit</span></div>
+      <h1 class="display" style="margin-top:6px">Let’s move.</h1>
+      <div class="card" style="margin-top:20px;padding:20px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="flex:1"><div class="label">Today’s routine</div><div style="font-size:27px;font-weight:800;letter-spacing:-.03em;margin-top:4px">5 moves to go</div><div style="font-size:15px;font-weight:600;margin-top:2px">About 25 minutes</div></div>
+          <div style="width:78px;height:78px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800" class="num">0/5</div>
+        </div>
+        <div class="startbtn"><span class="mc">${I('mic', 18, 2.6)}</span>${label}</div>
+        <div style="font-size:13px;font-weight:700;margin-top:10px;text-align:center">${sub}</div>
+      </div>
+      <div class="rule" style="margin-top:20px"></div>
+      ${rows}
+    </div>
+    <div class="callout up" style="left:40px;top:372px">New: one button runs the whole routine</div>
+    <div class="nav"><span class="on">Today</span><span>History</span><span>Me</span></div>
+  `);
+}
+const REVIEW = [
+  { e: 'er',  tk: 'short', blocks: '<i>10</i><i>10</i><i class="sh">8</i><em>Red band · pain 2</em>', chip: '<span class="chip short">1 short</span>', note: 'Set 1: felt it more on the left side' },
+  { e: 'wsw', tk: 'hit',   blocks: '<i>10</i><i>10</i><i>10</i>', chip: '<span class="chip hit">Done</span>' },
+  { e: 'wsf', tk: 'skip',  blocks: '<i class="no">–</i><i class="no">–</i><i class="no">–</i><em>skipped today</em>', chip: '<span class="chip skip">Skipped</span>' },
+  { e: 'sp',  tk: 'short', blocks: '<i>30s</i><i class="no">–</i><i class="no">–</i><em>stopped after 1</em>', chip: '<span class="chip short">1 of 3</span>', sym: 'Shoulder feels pinchy' },
+  { e: 'row', tk: 'hit',   blocks: '<i class="two">12<small>10 lb</small></i><i class="two">12<small>10 lb</small></i><i class="two chg">12<small>15 lb</small></i>', chip: '<span class="chip hit">Done</span>' },
+];
+function reviewScreen(o = {}) {
+  const rows = REVIEW.map(r => {
+    const e = ex(r.e);
+    const blocks = (o.edited && r.e === 'sp') ? '<i>25s</i><i class="no">–</i><i class="no">–</i><em>stopped after 1</em>' : r.blocks;
+    return `<div class="rv"><span class="tk sm ${r.tk}"></span><div class="body">
+      <div class="nm"><span>${e.name}</span><span style="font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap">${presc(e).replace(' · ', ' ')}</span></div>
+      <div class="blocks">${blocks}<span style="margin-left:auto">${r.chip}</span></div>
+      ${r.note ? `<div class="sy" style="font-weight:600;color:var(--muted)"><span class="chip" style="border:2px solid var(--ink);color:var(--ink)">Note</span>${r.note}</div>` : ''}
+      ${r.sym ? `<div class="sy"><span class="chip sym">Symptom</span>“${r.sym}”</div>` : ''}
+    </div></div>`;
+  }).join('');
+  return phone(`
+    ${statusBar()}
+    <div class="screen">
+      <div class="topbar"><span class="back">${I('chev', 0)}<span style="transform:scaleX(-1);display:inline-flex">${I('chev', 17, 3)}</span>Keep going</span><span class="timer">27:40</span></div>
+      <h1 class="display" style="margin-top:0;font-size:36px">Review it.</h1>
+      <div style="margin-top:6px;display:flex;align-items:center;gap:12px">
+        <div style="flex:1"><div style="font-size:18px;font-weight:800;letter-spacing:-.02em">4 of 5 moves · 10 sets</div><div style="font-size:13px;font-weight:700;color:var(--muted)">1 skipped · 1 symptom noted</div></div>
+        <span class="iconbtn" style="width:40px;height:40px">${I('spk', 18)}</span>
+      </div>
+      <div class="rule" style="margin-top:10px"></div>
+      ${rows}
+    </div>
+    <div style="position:absolute;left:24px;right:24px;bottom:30px;display:flex;flex-direction:column;gap:10px;z-index:4;background:var(--paper);padding-top:10px">
+      <div style="display:flex;gap:10px;align-items:center"><span class="micsq" aria-label="Tap to talk">${I('mic', 26)}</span><div class="btn ink" style="flex:1">Save to History</div></div>
+      <div style="text-align:center;font-size:14px;font-weight:800;text-decoration:underline;color:var(--muted)">Discard workout</div>
+    </div>
+    ${o.overlay || ''}
+  `);
+}
+function editSheet() {
+  return `<div class="dim"></div><div class="sheet">
+    <div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:26px;font-weight:800;letter-spacing:-.03em">Side plank</div><span class="label m">Target 3 × 30 sec</span></div>
+    <div class="voline" style="margin-top:8px">${I('mic', 16, 2.4)}Or tap the mic and say: “Change side plank set one to 25 seconds.”</div>
+    <div class="field" style="margin-top:16px"><span class="label">Set 1</span><div class="stepper"><span class="pm">–</span><span><s>30</s>25 sec</span><span class="pm">+</span></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+      <div class="field"><span class="label">Set 2</span><div class="stepper" style="border-style:dashed;border-color:var(--soft);font-size:15px;color:var(--muted);justify-content:center">Skipped · add</div></div>
+      <div class="field"><span class="label">Set 3</span><div class="stepper" style="border-style:dashed;border-color:var(--soft);font-size:15px;color:var(--muted);justify-content:center">Skipped · add</div></div>
+    </div>
+    <div class="field" style="margin-top:14px"><span class="label">Symptom, in your words</span><div class="stepper" style="font-size:16px;font-weight:700;justify-content:flex-start">Shoulder feels pinchy</div></div>
+    <div class="field" style="margin-top:14px"><div style="display:flex;justify-content:space-between"><span class="label">Pain</span><span style="font-size:13px;font-weight:700;color:var(--muted)">Not rated · tap to rate</span></div><div class="pain"></div></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:20px"><span class="micsq" aria-label="Tap to talk">${I('mic', 26)}</span><div class="btn" style="flex:1">Done</div></div>
+  </div>`;
+}
+function savedScreen() {
+  const res = { er: '10·10·8', wsw: '3 × 10', sp: '1 × 25s', row: '3 × 12' };
+  const tks = { er: 'short', wsw: 'hit', wsf: 'skip', sp: 'short', row: 'hit' };
+  const rows = R.map(e => `<div class="item"><span class="tk ${tks[e.id]}"></span><span class="txt"><span class="name" style="${e.id === 'wsf' ? 'color:var(--muted)' : ''}">${e.name}</span><span class="meta">${presc(e)}</span></span>${e.id === 'wsf' ? '<span class="chip skip">Skipped</span>' : `<span class="res">${res[e.id]}</span>`}</div>`).join('');
+  return phone(`
+    ${statusBar()}
+    <div class="screen">
+      <div class="topbar"><span class="eyebrow">Tue · Nov 17</span><span class="pill ghost">${I('edit', 13, 2.8)}Edit</span></div>
+      <h1 class="display" style="margin-top:6px">Done for today.</h1>
+      <div class="card" style="margin-top:20px;padding:20px;background:var(--done);color:#fff">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="flex:1"><div class="label" style="color:#fff">Workout saved · 27 min</div><div style="font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:4px">4 of 5 moves logged</div><div style="font-size:14.5px;font-weight:600;margin-top:2px">Shoulder note is in History</div></div>
+          <div style="width:70px;height:70px;border-radius:50%;background:var(--sign);border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;color:var(--ink)">${I('check', 32, 3.4)}</div>
+        </div>
+      </div>
+      <div class="rule" style="margin-top:20px"></div>
+      ${rows}
+    </div>
+    <div class="toast" style="top:58px"><span class="ok">${I('check', 14, 3)}</span>Saved to History · 10 sets</div>
+    <div class="nav"><span class="on">Today</span><span>History</span><span>Me</span></div>
+  `);
+}
+
+/* =========================================================
+   STEP CONTENT
+   ========================================================= */
+const v = (A, B, C) => ({ A, B, C });
+const STEPS = [
+  {
+    n: 1, title: 'Entry from Today’s Routine',
+    user: 'Opens Today and taps the new button on the routine card.',
+    app: 'Today’s yellow card gets one main action. Rows still open the existing one-move log, so current behaviour is unchanged.',
+    note: v('Label: Start workout. If a session from earlier today is unfinished, the button reads Resume workout instead (see Edge states).',
+            'Label: Start hands-free. The line under it says the mic will stay on, before the user commits.',
+            'Label: Start guided workout. The line under it sets up the “prop your phone up” expectation.'),
+    render: { A: () => todayScreen('A'), B: () => todayScreen('B'), C: () => todayScreen('C') },
+  },
+  {
+    n: 2, title: 'Session start',
+    user: '“Start my routine.” (Tapping the button does the same.)',
+    app: v('Opens on move 1 with its target and an empty set ladder, and says one line: “Band external rotation. Three sets of ten, red band.” A one-time tip points at the mic.',
+           'Opens the coach transcript and turns the mic on for the whole session. The first message says it’s listening until you pause or finish.',
+           'A setup screen asks you to prop the phone up, checks the volume, and asks you to say “ready” as a mic check. Then the app leads.'),
+    note: v('The button tap is the only setup. The screen stays awake for the whole session.',
+            'The first use needs an explicit consent moment. An always-on mic is a big ask, and the iOS mic indicator stays lit the whole time.',
+            'The mic check doubles as a noise check. If the room is too loud, C suggests headphones before starting.'),
+    render: {
+      A: () => screenA(SNAP.s2, { below: `<div class="voline" style="margin-top:16px;font-size:15px">${I('spk', 18, 2.4)}“Band external rotation. Three sets of ten, red band.”</div>`, overlay: `<div class="callout down" style="left:96px;bottom:122px">Tap after each set and say what you did</div>` }),
+      B: () => screenB(SNAP.s2, { chat: [
+        { sys: 'Workout started · 9:41' },
+        { app: 'Mic is on until you say <b>“pause”</b> or finish. I’ll only log what sounds like your workout.' },
+        { app: 'First up: band external rotation, three sets of ten with the red band.', big: true },
+      ] }),
+      C: () => screenC(SNAP.s2, { noTop: true, body: `
+        <div class="eyebrow" style="margin-top:4px">Guided workout</div>
+        <h1 class="display" style="margin-top:6px">Set up your spot.</h1>
+        <div class="setup">
+          <div class="si"><span class="n">1</span><div><b>Prop your phone up</b><span>Somewhere you can see it from your mat</span></div>${I('phone', 26)}</div>
+          <div class="si"><span class="n">2</span><div><b>Volume up</b><span>You’ll hear me count you through</span></div>${I('spk', 26)}</div>
+          <div class="si" style="border-color:var(--done)"><span class="n" style="background:var(--done);color:#fff">3</span><div style="flex:1"><b>Say “ready”</b><span>Mic check. Quiet room: good</span></div><span class="lvl"><i style="height:8px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:11px"></i><i style="height:6px"></i></span></div>
+          <div class="si"><span class="n">${I('head', 18)}</span><div><b>Loud room?</b><span>Headphones with a mic work best</span></div></div>
+        </div>`, bodyStyle: 'justify-content:flex-start;padding-bottom:0', prompt: 'Say “ready” when you’re set.', win: 'Listening' }),
+    },
+  },
+  {
+    n: 3, title: 'Active exercise, before logging',
+    user: '(Doing set 1. Nothing said yet.)',
+    app: v('Large move name, the target, and three outlined set slots, with set 1 marked NOW. The yellow mic bar is the only sign on screen.',
+           'A compact header shows the move and its set boxes. The transcript fills the screen, and the listening orb sits at the bottom.',
+           'One number dominates: SET 1 of 3, target 10 reps. The prompt the app just said is printed at the bottom, with a short listen bar.'),
+    note: v('Targets are outlined in grey. Completed work will be solid blue, the same vocabulary as History’s hit / short / skip.',
+            'Current-set state is squeezed into a header so the conversation has room. That is the main hierarchy cost of this direction.',
+            'Readable from about 3 m. The app opens a short listen window after each prompt, so saying “done” works without a tap.'),
+    render: {
+      A: () => screenA(SNAP.s3),
+      B: () => screenB(SNAP.s3, { chat: [
+        { app: 'Mic is on until you say <b>“pause”</b> or finish.', faded: true },
+        { app: 'First up: band external rotation, three sets of ten with the red band.', faded: true },
+        { app: 'Tell me how each set went.', big: true },
+      ] }),
+      C: () => screenC(SNAP.s3, { body: `<div class="ce">Band external rotation</div><div class="giant">Set 1<small> of 3</small></div><div class="huge" style="margin-top:14px">10 reps</div><div style="font-size:20px;font-weight:800;opacity:.7">Red band</div>${pipsC(SNAP.s3, ex('er'))}`, prompt: 'Set one: ten reps, red band. Say “done”, or tell me how it went.', win: 'Listening · 8 s', hint: 'Tap anywhere to talk' }),
+    },
+  },
+  {
+    n: 4, title: 'Listening',
+    user: '“I did ten reps with the red band. Pain was two. Felt it more on the left side.”',
+    app: v('The mic bar turns ink with a live waveform. No words are shown while the user talks, so the screen stays calm and the ladder stays readable. A rising earcon and a light haptic mark the start. It stops on its own after about 1.2 s of silence, or on a tap.',
+           'The user’s bubble builds live and the orb pulses with input level. No tap is needed: the start of speech opens the turn.',
+           'The whole screen floods yellow, visible from across a room, and shows the words in giant type.'),
+    note: v('The waveform alone shows the app is hearing them; what it heard appears once, in A·05, as the values it will save. Tapping again aborts.',
+            'B has to ignore speech that isn’t meant for the app, like a trainer or song lyrics. That filter is the riskiest piece of B.',
+            'Colour is never the only signal. The word LISTENING and the earcon carry the same state.'),
+    render: {
+      A: () => screenA(SNAP.s3, { mic: 'listen' }),
+      B: () => screenB(SNAP.s3, { orb: 'live', chat: [
+        { app: 'First up: band external rotation, three sets of ten with the red band.', faded: true },
+        { app: 'Tell me how each set went.', faded: true },
+        { me: 'I did ten reps with the red band. Pain was', live: true },
+      ] }),
+      C: () => screenC(SNAP.s3, { field: 'sign', body: `<div class="ce" style="display:flex;align-items:center;gap:8px"><span style="width:12px;height:12px;border-radius:50%;background:#E5484D"></span>Listening</div><div class="huge" style="font-size:46px;line-height:1.08">I did ten reps with the red band. Pain was<span class="caret" style="height:40px;width:5px"></span></div>`, prompt: 'I’m listening.', hint: 'Stops when you stop talking · tap to stop now' }),
+    },
+  },
+  {
+    n: 5, title: 'Transcription and interpretation',
+    user: '(Stops talking.)',
+    app: v('No transcript. The parsed values build up as chips (Set 1 · 10 reps · Red band · Pain 2), and anything that isn’t a value appears in full underneath as a note. The usual wait is 1–2 s.',
+           'A typing indicator, with chips forming in the coach’s reply. The mic stays open so the user can interrupt.',
+           'The screen goes ink while it thinks, and the values show huge and pencilled (dashed).'),
+    note: v('The panel shows exactly what will be saved, not what was said, so a misheard number is caught at a glance. The full sentence and audio are still kept with the set.',
+            'Interrupting during the thinking step needs a cancel path: “no, wait” throws the pending turn away.',
+            'Pencilled means heard but not yet saved to the move. C only saves at the end-of-move checkpoint.'),
+    render: {
+      A: () => screenA(SNAP.s3, { mic: 'think', dim: true, float: `<div class="live"><div class="lh"><span class="spin" style="width:14px;height:14px;border-width:2.5px"></span>Understanding</div><div class="pchips"><span class="pchip">Set 1</span><span class="pchip">10 reps</span><span class="pchip">Red band</span><span class="pchip">Pain 2</span></div><div class="pnote"><span class="label">Note</span><p>Felt it more on the left side.</p></div></div>` }),
+      B: () => screenB(SNAP.s3, { orb: 'think', chat: [
+        { app: 'Tell me how each set went.', faded: true },
+        { me: 'I did ten reps with the red band. Pain was two. Felt it more on the left side.' },
+        { app: '<span style="display:flex;gap:8px;align-items:center;color:var(--muted)"><span class="spin" style="width:16px;height:16px;border-width:2.5px"></span>Logging…</span>', card: '<div class="rcard pend">Set 1 · 10 reps · Red band · …</div>' },
+      ] }),
+      C: () => screenC(SNAP.s3, { field: 'ink', body: `<div class="ce">Band external rotation · Set 1</div><div class="huge" style="font-size:60px">10 reps</div><div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:30px;font-weight:800;letter-spacing:-.02em"><span style="border:3px dashed var(--paper);border-radius:14px;padding:6px 14px;align-self:flex-start">Red band</span><span style="border:3px dashed var(--paper);border-radius:14px;padding:6px 14px;align-self:flex-start;opacity:.6">Pain …</span></div>`, prompt: 'Got it…', hint: '<span class="spin" style="width:14px;height:14px;border-width:2.5px"></span>Checking what I heard' }),
+    },
+  },
+  {
+    n: 6, title: 'Successfully logged set',
+    user: '(Nothing. It just lands.)',
+    app: v('Set 1 fills blue, with “+ note” in the slot. A receipt shows the last action, including the note, with Undo and Edit. Spoken: “Set one: ten, red band, pain two.” A success haptic plays.',
+           'The coach reads it back. The card stays dashed for 3 s (“say no to undo”) and then turns solid. The mic re-arms automatically.',
+           'A blue flash: SET 1 ✓ 10. The pip is pencilled. The app prompts: “Rest. Tell me when set two is done.”'),
+    note: v('Commit first, undo cheaply. There is no confirm step for an ordinary set, and that is the speed win.',
+            'Implicit confirmation adds 3 s to every set, and it only works if the user hears the read-back.',
+            'The prompt re-opens a listen window when the user is likely to speak next. That is what makes C hands-free.'),
+    render: {
+      A: () => screenA(SNAP.s6, { float: receipt('Set 1 · 10 reps · Red band · Pain 2<br><span style="font-weight:600;color:var(--inkmuted)">Note: Felt it more on the left side.</span>', 'Set one: ten, red band, pain two.') }),
+      B: () => screenB(SNAP.s6, { pend: [0], chat: [
+        { me: 'I did ten reps with the red band. Pain was two. Felt it more on the left side.', faded: true },
+        { app: 'Set one: ten reps, red band, pain two.', big: true, card: '<div class="rcard pend"><span class="tring"></span>Saving in 3 s · say “no” to undo</div>' },
+      ] }),
+      C: () => screenC(SNAP.s6, { field: 'done', body: `<div class="ce">Band external rotation</div><div class="giant" style="display:flex;align-items:center;gap:12px">${I('check', 96, 3.6)}10</div><div style="font-size:24px;font-weight:800">Set 1 · red band · pain 2</div>${pipsC(SNAP.s6, ex('er'), [0])}`, prompt: 'Set one, ten. Rest up. Tell me when set two is done.', win: 'Listening after rest' }),
+    },
+  },
+  {
+    n: 7, title: 'Multiple-set logging',
+    user: '“Did two more, ten each, same band.”',
+    app: v('Sets 2 and 3 fill together, with one receipt for both. The last set starts a 10-second “Next: Wall slide, facing wall” countdown with a Stay option.',
+           'One card lists both sets. The coach says “That’s all three. Wall slides next?” and waits.',
+           'End-of-move checkpoint: “That’s all three: ten, ten, ten. Save it?” The two halves of the screen are Yes and Change.'),
+    note: v('A multi-set report is one action, so one Undo reverts both sets. “Same band” carries forward from the previous set.',
+            'Lists read well in a transcript but are tiny from across the room.',
+            'The checkpoint is where C asks for confirmation: once per move instead of once per set.'),
+    render: {
+      A: () => screenA(SNAP.s7, { below: `<div class="adv">${I('play', 16, 3)}<span style="flex:1">Next: Wall slide, facing wall · 10 s</span><span class="pill ghost sm">Stay</span><span class="bar"></span></div>`, float: receipt('Sets 2 & 3 · 10 reps each · Red band', 'Two more, ten each. That’s all three.') }),
+      B: () => screenB(SNAP.s7, { chat: [
+        { app: 'Set one: ten reps, red band, pain two.', faded: true, card: '<div class="rcard">Set 1 · 10 · Red band · Pain 2</div>' },
+        { me: 'Did two more, ten each, same band.' },
+        { app: 'That’s all three. Wall slides next?', big: true, card: '<div class="rcard">Sets 2 & 3 · 10 reps each · Red band</div>' },
+      ] }),
+      C: () => screenC(SNAP.s7, { halves: halvesC(
+        `<div class="ce" style="opacity:.75;font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">Band external rotation · checkpoint</div><div class="huge" style="margin-top:6px">10 · 10 · 10</div><div style="font-size:19px;font-weight:700;margin-top:4px;opacity:.8">Red band · pain 2</div><div class="pq" style="display:flex;gap:10px;margin-top:14px;font-size:19px;font-weight:800">${I('spk', 22)}“That’s all three: ten, ten, ten. Save it?”</div>`,
+        'Yes, save<small>or say “yes”</small>', 'Change<small>or say what to change</small>',
+        `<div class="win" style="display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${I('mic', 16)}Listening · 8 s</div>`), field: 'ink' }),
+    },
+  },
+  {
+    n: '7b', title: 'All sets at once, with per-set details',
+    user: '(Separate example, on Side plank.) “I did three sets of side plank, thirty seconds each. The second one was only 25 seconds and the third only 15.”',
+    app: v('All three slots fill at once: 30, 25 and 15 sec. Sets 2 and 3 are marked short. One receipt covers the whole report, so a single Undo reverts it.',
+           'One card lists all three sets with their own times, dashed for 3 s before it saves.',
+           'Goes straight to the end-of-move checkpoint: “Thirty, twenty-five, fifteen. Save it?”'),
+    note: v('The interpreter reads a default for every set (“thirty seconds each”) and then per-set exceptions (“the second… the third…”). The A·05 panel would show one chip per set (Set 1 30 s · Set 2 25 s · Set 3 15 s). The same works for band, weight, pain or a note on one set (“the last set was with the green band”).',
+            'Natural in conversation, but three numbers in a small card are hard to check from a distance.',
+            'A one-sentence report suits C’s checkpoint well: C skips the per-set prompts and asks once.'),
+    render: {
+      A: () => screenA(SNAP.s7b, { float: receipt('All 3 sets · 30, 25, 15 sec', 'Three sets: thirty, twenty-five, fifteen.') }),
+      B: () => screenB(SNAP.s7b, { pend: [0, 1, 2], chat: [
+        { me: 'I did three sets of side plank, thirty seconds each. The second one was only 25 seconds and the third only 15.' },
+        { app: 'Got all three: thirty, twenty-five and fifteen seconds.', big: true, card: '<div class="rcard pend"><span class="tring"></span>Sets 1–3 · 30 · 25 · 15 sec · saving in 3 s</div>' },
+      ] }),
+      C: () => screenC(SNAP.s7b, { field: 'ink', halves: halvesC(
+        `<div class="ce" style="opacity:.75;font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">Side plank · checkpoint</div><div class="huge" style="margin-top:6px">30 · 25 · 15</div><div style="font-size:19px;font-weight:700;margin-top:4px;opacity:.8">seconds · sets 2 and 3 short</div><div class="pq" style="display:flex;gap:10px;margin-top:14px;font-size:19px;font-weight:800">${I('spk', 22)}“Thirty, twenty-five, fifteen. Save it?”</div>`,
+        'Yes, save<small>or say “yes”</small>', 'Change<small>or say what to change</small>',
+        `<div style="display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${I('mic', 16)}Listening · 8 s</div>`) }),
+    },
+  },
+  {
+    n: 8, title: 'Correction',
+    user: '“Actually, the last one was eight.”',
+    app: v('Set 3 changes in place: 8, with the old 10 struck through. The receipt reads “Set 3 changed 10 → 8 · Undo”. No new set is added.',
+           'The coach confirms the change with a before → after card.',
+           'The checkpoint updates to 10 · 10 · 8 and asks again. The user says “yes” and the move is saved.'),
+    note: v('“Actually”, “no” and “I meant” all amend the last action. A named correction (“change set one of band rotations to nine”) can reach any set and shows the same diff in the receipt. Tapping the mic pauses the A·07 countdown, and a correction cancels it, so the user stays on this move and picks the next one.',
+            'Corrections feel natural here: the transcript shows what changed and why.',
+            'Corrections are easiest before the checkpoint. After it, they go through the move list or the review.'),
+    render: {
+      A: () => screenA(SNAP.s8, { float: receipt('Set 3 changed · <s>10</s> → 8 reps', 'Set three is now eight.') }),
+      B: () => screenB(SNAP.s8, { chat: [
+        { me: 'Did two more, ten each, same band.', faded: true },
+        { app: 'That’s all three. Wall slides next?', faded: true },
+        { me: 'Actually, the last one was eight.' },
+        { app: 'Fixed. Set three is eight.', big: true, card: '<div class="rcard">Set 3 · <s>10</s> → 8 reps</div>' },
+      ] }),
+      C: () => screenC(SNAP.s8, { halves: halvesC(
+        `<div class="ce" style="opacity:.75;font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">Band external rotation · checkpoint</div><div class="huge" style="margin-top:6px">10 · 10 · <span style="background:var(--sign);color:var(--ink);border-radius:10px;padding:0 8px">8</span></div><div style="font-size:19px;font-weight:700;margin-top:4px;opacity:.8">Set 3 was <s>10</s> · red band · pain 2</div><div class="pq" style="display:flex;gap:10px;margin-top:14px;font-size:19px;font-weight:800">${I('spk', 22)}“Ten, ten, eight. Save it?”</div>`,
+        'Yes, save<small>or say “yes”</small>', 'Change<small>or say what to change</small>',
+        `<div style="display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${I('mic', 16)}Listening · 8 s</div>`), field: 'ink' }),
+    },
+  },
+  {
+    n: 9, title: 'Clarification question',
+    user: '(Still on Band external rotation, because the correction cancelled auto-advance.) Tells the app what to do next: “Next, the wall slide.”',
+    app: v('Two moves match. An ink question card asks “Which wall slide?” with two big answers. A one-shot 6-second listen window opens. This is the only time A listens without a tap.',
+           'The coach asks with quick-reply chips, and the open mic takes the answer.',
+           'The screen splits into two giant halves, WALL and FORWARD. Say one or tap a half.'),
+    note: v('Ask one question with two options, never an open “what do you mean?”. If the window times out, the card stays up and nothing changes.',
+            'This works well. It is B at its best.',
+            'Half-screen targets can be hit from arm’s length without aiming.'),
+    render: {
+      A: () => screenA(SNAP.s9, { mic: 'ask', dim: true, float: `<div class="qcardA"><span class="label">Quick question</span><h4>Which wall slide?</h4><div class="ans"><span>Facing wall</span><span>Facing forward</span></div><div class="voline" style="color:var(--inkmuted)">${I('spk', 16)}“Facing the wall, or facing forward?”</div></div>` }),
+      B: () => screenB(SNAP.s9, { orb: 'ask', chat: [
+        { me: 'Actually, the last one was eight.', faded: true },
+        { app: 'Fixed. Set three is eight.', faded: true },
+        { me: 'Next, the wall slide.' },
+        { app: 'Facing the wall, or facing forward?', big: true, qr: ['Facing wall', 'Facing forward'] },
+      ] }),
+      C: () => screenC(SNAP.s9, { field: 'ink', halves: halvesC(
+        `<div class="pq" style="display:flex;gap:10px;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin-top:8px">${I('spk', 26)}“Which wall slide?”</div>`,
+        'Wall<small>facing the wall</small>', 'Forward<small>facing forward</small>',
+        `<div style="display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${I('mic', 16)}Say one, or tap a half</div>`) }),
+    },
+  },
+  {
+    n: 10, title: 'Exercise selection out of order',
+    user: '(Answered “facing wall” in A·09 and logged all 3 sets, as in A·04–A·07. The 10-second countdown to Wall slide, facing forward starts.) Taps the mic: “What do I have left?” → “Side plank.”',
+    app: v('The Moves sheet answers out loud and on screen: “Three left…”. Saying a name or tapping a row jumps there. Moves you skip past stay on the list and are not marked skipped.',
+           'The coach lists what’s left, the user names one, and the header switches.',
+           'The board shows the remaining moves, numbered, in huge type. Say a name or a number.'),
+    note: v('The same sheet opens from the Moves button, so voice and touch lead to one place. Names are fuzzy-matched against the routine, with aliases like “planks” or “rows”.',
+            'Fast, but the list is gone once it scrolls away.',
+            'Going off-script breaks C’s prompt rhythm, so the app has to re-plan its next prompts.'),
+    render: {
+      A: () => screenA(SNAP.s10, { overlay: `<div class="dim"></div><div class="sheet">
+        <div class="grab"></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:26px;font-weight:800;letter-spacing:-.03em">3 moves left</span><span class="label m">Say one or tap</span></div>
+        <div class="voline" style="margin-top:6px">${I('spk', 16)}“Three left: forward wall slide, side plank and rows.”</div>
+        <div class="lrow" style="margin-top:10px">${I('mic', 18, 2.6)}Listening for a move · 6 s${WAVE}<span class="cd"></span></div>
+        <div style="margin-top:10px">
+          <div class="mv"><span class="tk sm short"></span><span class="t"><b>Band external rotation</b><span>3 × 10 · Red band</span></span><span class="r">10·10·8</span></div>
+          <div class="mv"><span class="tk sm hit"></span><span class="t"><b>Wall slide, facing wall</b><span>3 × 10</span></span><span class="r">3 × 10</span></div>
+          <div class="mv"><span class="tk sm"></span><span class="t"><b>Wall slide, facing forward</b><span>3 × 10</span></span></div>
+          <div class="mv sel"><span class="tk sm now"></span><span class="t"><b>Side plank</b><span>3 × 30 sec</span></span><span class="chip now">You said</span></div>
+          <div class="mv" style="border:none"><span class="tk sm"></span><span class="t"><b>Dumbbell row</b><span>3 × 12 · 10 lb</span></span></div>
+        </div>
+        <div class="btn" style="margin-top:14px">Start side plank</div>
+      </div>` }),
+      B: () => screenB(SNAP.s10, { chat: [
+        { me: 'What do I have left?' },
+        { app: 'Three left:', card: '<div style="display:flex;flex-direction:column;gap:4px;font-size:15px;font-weight:800"><span>1 · Wall slide, facing forward</span><span>2 · Side plank</span><span>3 · Dumbbell row</span></div>' },
+        { me: 'Side plank.' },
+        { app: 'Side plank: three holds of thirty seconds.', big: true },
+      ] }),
+      C: () => screenC(SNAP.s10, { body: `<div class="ce">3 moves left</div><div class="cbig-list" style="margin-top:10px"><div><span>1</span>Wall slide, forward</div><div style="background:var(--sign);border-radius:16px;padding:4px 10px;margin:0 -10px"><span>2</span>Side plank</div><div><span>3</span>Dumbbell row</div></div>`, prompt: 'Three left. Say a name or a number.', win: 'Listening · 8 s' }),
+    },
+  },
+  {
+    n: 11, title: 'Skipping an exercise',
+    user: '“Skip the forward wall slide today.”',
+    app: v('It’s skipped right away, with Undo, because a skip can be reversed. Its progress segment turns dashed and the user stays on Side plank.',
+           'The coach confirms in one line, with an Undo chip.',
+           'C asks first: “Skip forward wall slide for today?” Yes or No.'),
+    note: v('Skipping one move needs no confirm. “Skip the rest of the workout” goes to the review instead of skipping everything silently.',
+            'If the coach misheard which move to skip, the only fix is Undo or another sentence.',
+            'C confirms skips because nothing is saved to a move until a checkpoint.'),
+    render: {
+      A: () => screenA(SNAP.s11, { float: receipt('Skipped Wall slide, facing forward · today only', 'Skipped forward wall slide. Still on side plank.') }),
+      B: () => screenB(SNAP.s11, { chat: [
+        { me: 'Side plank.', faded: true },
+        { app: 'Side plank: three holds of thirty seconds.', faded: true },
+        { me: 'Skip the forward wall slide today.' },
+        { app: 'Skipped for today. Still on side plank.', big: true, card: '<div class="rcard skip">Wall slide, facing forward · skipped</div>', qr: ['Undo'] },
+      ] }),
+      C: () => screenC(SNAP.s10, { field: 'ink', halves: halvesC(
+        `<div class="pq" style="display:flex;gap:10px;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin-top:8px">${I('spk', 26)}“Skip wall slide, facing forward, for today?”</div>`,
+        'Yes, skip<small>you can add it back later</small>', 'No',
+        `<div style="display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${I('mic', 16)}Listening · 8 s</div>`) }),
+    },
+  },
+  {
+    n: 12, title: 'Pain or symptom response',
+    user: '“That’s one. Skip the rest — my shoulder feels pinchy.”',
+    app: v('Logs set 1 (30 s), marks the other sets skipped, records the symptom in the user’s own words, and stops for a choice. Shows the PT’s note for this move. No diagnosis and no change to the plan.',
+           'The same safety card appears inline. The coach asks whether to continue and only accepts “keep going” or “stop”.',
+           'A full-screen ink safety card with two halves: Keep going or End workout.'),
+    note: v('Auto-advance pauses until the user chooses. Because the app just asked a question, the mic opens once for 6 s and only accepts “keep going” or “end”; after that, tap a button or the mic. Red-flag words such as chest pain, dizziness or numbness get a stop-exercising message instead (see Edge states).',
+            'B must not keep logging casual chatter while a safety question is open.',
+            'Said in a calm, neutral voice, without any “are you okay?” alarm.'),
+    render: {
+      A: () => screenA(SNAP.s12, { mic: 'off', overlay: `<div class="dim"></div><div class="sheet ink" style="gap:12px">
+        <div class="grab" style="background:var(--inksoft);margin-bottom:2px"></div>
+        <span class="label" style="color:var(--sign)">Symptom noted</span>
+        <div style="font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1">“Shoulder feels pinchy”</div>
+        <div style="font-size:15px;font-weight:600;color:var(--inkmuted);line-height:1.45">Side plank stopped after set 1 (30 sec). The other 2 sets are marked skipped.</div>
+        <div class="ptnote"><span class="label">From your PT</span><p>Stay in a comfortable range and avoid forcing through pain.</p></div>
+        <div style="font-size:13px;font-weight:600;color:var(--inkmuted);line-height:1.45">MotionLog can’t assess symptoms. If it’s sharp, getting worse, or doesn’t settle, stop and contact your PT.</div>
+        <div class="btn" style="box-shadow:4px 4px 0 var(--inksoft)">Continue to Dumbbell row</div>
+        <div class="btn ghost" style="background:transparent;color:var(--paper);border-color:var(--paper)">End workout</div>
+        <div class="lrow">${I('mic', 18, 2.6)}Say “keep going” or “end” · 6 s${WAVE}<span class="cd"></span></div>
+        <div class="voline">${I('spk', 16)}“Noted. I’ve stopped side plank. Do you want to keep going?”</div>
+      </div>` }),
+      B: () => screenB(SNAP.s12, { orb: 'ask', chat: [
+        { me: 'That’s one. Skip the rest — my shoulder feels pinchy.' },
+        { app: 'Noted. I’ve stopped side plank after one hold.', card: `<div class="rcard ink" style="flex-direction:column;align-items:flex-start;gap:4px"><span style="color:var(--sign);font-size:11px;letter-spacing:.1em;text-transform:uppercase">Symptom noted · From your PT</span><span>“Shoulder feels pinchy”</span><span style="font-weight:600;font-size:13.5px;color:var(--inkmuted)">Stay in a comfortable range and avoid forcing through pain. If it’s sharp or getting worse, stop and contact your PT.</span></div>` },
+        { app: 'Keep going with rows, or stop here?', big: true, qr: ['Keep going', 'End workout'] },
+      ] }),
+      C: () => screenC(SNAP.s12, { field: 'ink', halves: halvesC(
+        `<span class="label" style="color:var(--sign);font-size:13px">Symptom noted</span><div style="font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:6px">“Shoulder feels pinchy”</div><div style="font-size:15px;font-weight:600;color:var(--inkmuted);margin-top:8px;line-height:1.45">Side plank stopped after one hold. From your PT: stay in a comfortable range and avoid forcing through pain. If it’s sharp or getting worse, stop and contact your PT.</div>`,
+        'Keep going<small>next: dumbbell row</small>', 'End workout<small>review what you did</small>',
+        `<div style="display:flex;gap:10px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${I('mic', 16)}Say “keep going” or “end”</div>`) }),
+    },
+  },
+  {
+    n: 13, title: 'Pause and resume',
+    user: '“Pause.” … later, taps Resume.',
+    app: v('The timer freezes, the mic turns off and the screen dims. Resume is the yellow button.',
+           'The mic mutes and its indicator goes grey. A big Resume button appears, because B can’t hear “resume” while muted.',
+           'A grey board shows PAUSED and the frozen time. Tap anywhere to resume.'),
+    note: v('Pause means mic off and auto-advance off. Resuming needs a tap, since there’s no wake word. A pause longer than 30 minutes asks whether to end the session.',
+            'Pause is B’s privacy switch, so it has to be instant and obvious.',
+            'Without a wake word, every direction needs a touch to resume. C makes the whole screen the target.'),
+    render: {
+      A: () => screenA(SNAP.s13, { mic: 'paused', overlay: `<div class="paused"><span class="label m">Paused</span><span class="big">18:20</span><span style="font-size:16px;font-weight:700;color:var(--muted)">Up next: Dumbbell row, set 1 of 3.</span><div class="btn" style="width:100%;margin-top:14px">${I('play', 18, 3)}Resume</div><span style="font-size:14px;font-weight:800;text-decoration:underline">End workout</span></div>` }),
+      B: () => screenB(SNAP.s13, { orb: 'mute', chat: [
+        { app: 'Dumbbell row next: three sets of twelve at ten pounds.', faded: true },
+        { me: 'Pause.' },
+        { app: 'Paused. Mic’s off. Tap Resume when you’re back.', big: true },
+      ] }),
+      C: () => screenC(SNAP.s13, { field: 'grey', body: `<div class="ce">Paused</div><div class="giant">18:20</div><div style="font-size:22px;font-weight:800;margin-top:10px">Next: Dumbbell row</div>`, prompt: 'Paused. Tap anywhere when you’re back.', hint: `${I('mic', 16)} Mic is off` }),
+    },
+  },
+  {
+    n: 14, title: 'Manual-input fallback',
+    user: '(In a loud gym) speaks, then taps Type it.',
+    app: v('“Didn’t catch that, it’s loud here.” Try again, or Type it. The sheet reuses the existing Log it controls, filled in with the target.',
+           'An error bubble, then the user types naturally in the same box (“12 at 10 lb”). Typing and speech go through the same interpreter.',
+           'One tap for “Did it as planned: 12 reps · 10 lb”, or Fewer / More. Typing is a small link.'),
+    note: v('Typed entries are saved the same way as voice ones, so Undo, review and History don’t care how a set was entered. Type and Moves are always one tap away in the dock.',
+            'Typed natural language is a good fallback, but it still means reading small text.',
+            'Defaulting to the planned values makes the manual path a single tap.'),
+    render: {
+      A: () => screenA(SNAP.s14, { mic: 'err', overlay: `<div class="dim"></div>
+        <div style="position:absolute;left:24px;right:24px;top:214px;z-index:8">${receipt('Didn’t catch that · it’s loud here', 'Sorry, I didn’t catch that.', ['Try again', 'Type it'], true)}</div>
+        <div class="sheet">
+        <div class="grab"></div>
+        <span class="label m">Target 12 reps · 10 lb</span><span style="font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:2px">Dumbbell row · set 1</span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+          <div class="field"><span class="label">Reps</span><div class="stepper"><span class="pm">–</span>12<span class="pm">+</span></div></div>
+          <div class="field"><span class="label">Weight</span><div class="stepper"><span class="pm">–</span>10 lb<span class="pm">+</span></div></div>
+        </div>
+        <div class="field" style="margin-top:14px"><div style="display:flex;justify-content:space-between"><span class="label">Pain</span><span style="font-size:13px;font-weight:700;color:var(--muted)">Tap to rate</span></div><div class="pain"></div></div>
+        <div class="btn ink" style="margin-top:18px">Log set 1</div>
+      </div>` }),
+      B: () => screenB(SNAP.s14, { orb: 'err', chat: [
+        { me: '…twelve at… pounds…', faded: true },
+        { app: 'Sorry, I couldn’t hear that over the noise. Try again, or type it.', big: true },
+      ], typing: `<div class="typebar"><div class="in"><span>12 at 10 lb<span class="caret" style="height:18px"></span></span><i>${I('send', 18, 3)}</i></div><div class="kb"><div>${'QWERTYUIOP'.split('').map(k => `<b>${k}</b>`).join('')}</div><div>${'ASDFGHJKL'.split('').map(k => `<b>${k}</b>`).join('')}</div><div><b class="m">⇧</b>${'ZXCVBNM'.split('').map(k => `<b>${k}</b>`).join('')}<b class="m">⌫</b></div><div><b class="m">123</b><b class="w">space</b><b class="m">send</b></div></div></div>` }),
+      C: () => screenC(SNAP.s14, { body: `<div class="ce">Dumbbell row · Set 1</div><div class="huge" style="font-size:42px">Didn’t catch that.</div>
+        <div style="margin-top:16px;display:flex;flex-direction:column;gap:12px">
+          <div style="background:var(--done);color:#fff;border-radius:22px;padding:20px;display:flex;align-items:center;gap:14px">${I('check', 44, 3.4)}<div><div style="font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1">Did 12 · 10 lb</div><div style="font-size:15px;font-weight:700;opacity:.85">as planned</div></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div style="border:3px solid var(--ink);border-radius:18px;height:74px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800">Fewer</div><div style="border:3px solid var(--ink);border-radius:18px;height:74px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800">More</div></div>
+        </div>`, bodyStyle: 'padding-bottom:150px', prompt: 'Sorry, it’s loud. Tap what you did, or try again.', hint: `${I('mic', 16)} Tap the top to talk · <u>Type</u>` }),
+    },
+  },
+  {
+    n: 15, title: 'Session completion review',
+    user: '“Stop the workout.”',
+    app: 'The review groups every move into done, short and skipped, plus the symptom. Targets are grey and work is blue. If the weight or band was the same for every set, it’s one label after the blocks (Red band). If it changed, each block shows its own value and the change is highlighted, as in Dumbbell row’s third set at 15 lb. Nothing is in History yet. The speaker button reads the summary aloud.',
+    note: v('The same review for all three directions. “Stop” always lands here, never in a silent save.',
+            'Same review. B can also read it back as a conversation (“Want to change anything?”).',
+            'Same review. C’s moves were already checkpointed, so this is mostly a read-through.'),
+    render: { A: () => reviewScreen(), B: () => reviewScreen(), C: () => reviewScreen() },
+  },
+  {
+    n: 16, title: 'Editing from the review',
+    user: 'Taps Side plank, or says “change side plank set one to 25 seconds”.',
+    app: 'An edit sheet for that move shows set values, skipped sets you can add back, and the symptom text. Changes show as a diff.',
+    note: 'The review and the edit sheet each have their own mic button. Tap it, then say the change; the same command schema as during the workout handles it. Editing never touches the prescription.',
+    render: { A: () => reviewScreen({ edited: true, overlay: editSheet() }), B: () => reviewScreen({ edited: true, overlay: editSheet() }), C: () => reviewScreen({ edited: true, overlay: editSheet() }) },
+  },
+  {
+    n: 17, title: 'Final confirmation',
+    user: 'Taps Save to History.',
+    app: 'Logs are written to History. Today shows each move’s result, with the skipped move dashed, and the draft is cleared.',
+    note: 'This is the only moment logs become permanent History entries. Until then everything lives in a recoverable on-device draft.',
+    render: { A: () => savedScreen(), B: () => savedScreen(), C: () => savedScreen() },
+  },
+];
+
+/* =========================================================
+   DIRECTION SUMMARIES + COMPARISON
+   ========================================================= */
+const DIRS = {
+  A: {
+    name: 'A · Set Ladder', tag: 'Tap to talk. It commits right away. Undo is always there.', pick: true,
+    body: 'The user leads. One large push-to-talk bar sends each sentence, and the mic is closed the rest of the time. The screen puts the current move and a ladder of set slots first: grey targets that fill blue as work is logged. Each command commits immediately to an on-device draft, and the receipt above the mic always offers Undo and Edit. The app only listens without a tap after it asks a question.',
+    rules: [['Mic', 'Push-to-talk. Tap, speak, and it stops on silence. Hold also works.'], ['Re-arm', 'Only right after the app asks a question (which wall slide, which move, keep going), as one 6-second window.'], ['Confirm', 'Commit plus Undo. Asks only when a command is ambiguous or out of range.'], ['Hierarchy', 'Move › set ladder › last action › mic.']],
+  },
+  B: {
+    name: 'B · Coach Chat', tag: 'The mic stays on. Talk naturally. Hear it read back.',
+    body: 'A conversation. Once the session starts, the mic listens continuously in the foreground and each spoken turn becomes a chat exchange. The coach reads every log back and commits it unless the user objects within 3 seconds. The transcript is the main surface, with current-set state in a compact header. Typing goes through the same interpreter.',
+    rules: [['Mic', 'On for the whole session until “pause” or Mute.'], ['Re-arm', 'Always, after every reply.'], ['Confirm', 'Read-back with a 3-second objection window.'], ['Hierarchy', 'Transcript › header context › orb.']],
+  },
+  C: {
+    name: 'C · Glance Coach', tag: 'The app leads. You give short answers. Each move is confirmed.',
+    body: 'Built to be read from across the room. The app drives the session: it says what to do next and opens a short listen window for an expected answer (“done”, “eight”, “skip”). The screen shows one giant number and changes its whole background colour with the state. Sets are pencilled in and confirmed once at the end of each move, and binary choices take up the two halves of the screen.',
+    rules: [['Mic', 'Opens after each prompt, plus tap-anywhere.'], ['Re-arm', 'After every app prompt (8 s windows).'], ['Confirm', 'One checkpoint per move. Skips are confirmed.'], ['Hierarchy', 'Giant set number › target › spoken prompt.']],
+  },
+};
+const meter = n => `<span class="meter">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const CMP = [
+  ['Advantages',
+    ['Fastest loop: tap, speak, done, with no confirm turn.', 'The mic is only open when asked, so it never picks up other people.', 'The set ladder makes target vs done clear at a glance.', 'Builds on the existing record → transcribe → parse pipeline and Signage components.'],
+    ['Truly hands-free once started.', 'Natural multi-turn talk; clarifications feel easy.', 'The transcript is an auditable record of what was heard.', 'Typed fallback uses the same interpreter.'],
+    ['Best from a distance: giant type and full-screen state colour.', 'Expected short answers recognise more accurately.', 'Per-move checkpoints produce clean, confirmed data.', 'The guided pace suits new or post-op patients.']],
+  ['Friction & risks',
+    ['Needs a touch per sentence, so it’s not hands-free across a room.', 'Users must trust instant commits; the receipt, read-back and review mitigate this.', 'An auto-opening clarification window might surprise people at first.'],
+    ['An always-on mic picks up gym chatter, music and trainers, causing false logs.', 'Privacy unease, and the mic indicator stays lit.', 'The objection window adds 3 s to every set and fails if the read-back isn’t heard.', 'The chat layout buries current-set state.'],
+    ['Rigid: out-of-order moves and multi-set reports fight the script.', 'Prompts can feel naggy to experienced users.', 'An extra confirm turn for every move.', 'Auto-opening windows can catch noise.']],
+  ['Technical implications',
+    ['A command schema (intent + target + values) on top of today’s extraction.', 'An event-log session draft on device, and set-level storage on the server.', 'End-of-speech detection so the mic stops on silence.', 'A local fast-path grammar for “next”, “pause”, “undo” and numbers.'],
+    ['Continuous AVAudioEngine capture with voice-processing echo cancellation, so it doesn’t transcribe its own speech.', 'A filter for whether speech is addressed to the app; an interpreter call on every utterance (cost and latency).', 'Must stay in the foreground, with heavier battery and thermal load.'],
+    ['A dialogue state machine that plans prompts.', 'Timed listen windows plus custom vocabulary (contextual strings) for short answers.', 'Still needs the free-form interpreter for everything off-script.', 'Two-level persistence: pencilled, then checkpointed.']],
+  ['Phone several feet away',
+    [meter(3) + 'The ladder is readable at about 2 m, but each sentence needs a walk to the phone. Later: a headphone remote or Live Activity as the talk trigger.'],
+    [meter(3) + 'Audio in and out works; the chat text is unreadable from the mat.'],
+    [meter(5) + 'Designed for it: about 3 m legibility, tap-anywhere, voice prompts.']],
+  ['Noisy gym',
+    [meter(4) + 'Push-to-talk limits the audio window, and the user is close to the mic when tapping. The receipt shows exactly what was heard.'],
+    [meter(1) + 'Constant capture in noise gives garbage turns and wrong commits. Barely usable without headphones.'],
+    [meter(3) + 'Short expected answers and custom vocabulary help, but auto-windows catch noise. The colour state stays legible.']],
+  ['Accessibility',
+    ['One large target (84 pt) with clear states; every voice action has a tap equivalent.', 'Visible receipts help Deaf and hard-of-hearing users; the manual path covers speech differences.', 'When VoiceOver is on, use VoiceOver announcements instead of the app’s own speech so they don’t talk over each other.'],
+    ['Strong for limited mobility or busy hands.', 'Weak for speech differences: no clear turn boundary, and the 3-second window pressures slow speakers.', 'Constant speech can overwhelm, and it clashes with VoiceOver.'],
+    ['Good for low vision (huge, high-contrast type) and for cognitive load (one thing at a time).', 'Timed windows must be adjustable (WCAG 2.2.1).', 'State colour always comes with words and icons.']],
+];
+
+/* =========================================================
+   STATE CARDS + DECISIONS + EDGES + OPEN Q
+   ========================================================= */
+const STATES = [
+  ['idle', 'Ready', 'Yellow bar, “Tap to talk”. The only yellow on screen.', ['Visual']],
+  ['listen', 'Listening', 'The bar turns ink, with a live waveform. No words are shown while talking. Starts with a rising earcon and a light tap haptic.', ['Visual', 'Earcon', 'Haptic']],
+  ['think', 'Transcribing → interpreting', 'The parsed chips build up, with any note in full below them. No transcript. Under 2 s is the target; past 4 s it shows “Still working…”.', ['Visual']],
+  ['ask', 'Needs your answer', 'An ink question card with a 6-second countdown on the bar. The only automatic listen.', ['Visual', 'Voice', 'Earcon']],
+  ['off', 'Mic held off', 'While a sheet covers the mic bar and no question is open, and after a red-flag stop. Sheets that need voice show their own mic.', ['Visual']],
+  ['err', 'Didn’t catch it', 'An error receipt with Try again and Type it. Never silent, and the audio is kept.', ['Visual', 'Voice', 'Error haptic']],
+];
+const QA = [
+  ['Entry point from Today', '<p>A <b>Start workout</b> button inside the yellow Today card. If a draft exists for today, it reads <b>Resume workout · 2 of 5</b>. Tapping a row still opens the existing one-move log.</p>', 'B and C differ only in the label and the line under it, which set expectations about the mic.'],
+  ['Primary workout screen', '<ul><li>Move name and “Move 1 of 5 · Set 2 of 3”</li><li>A set ladder: grey targets, blue completed work</li><li>A routine progress bar using the History vocabulary</li><li>A last-action receipt with Undo / Edit</li><li>A mic dock with Type and Moves</li></ul>', 'B puts the transcript first; C puts one giant number first.'],
+  ['One mic control or auto re-arm?', '<p>One large <b>push-to-talk</b> control. Tap once, speak, and it ends on 1.2 s of silence. Auto re-arm happens <b>only after the app asks a question</b>, as one visible 6-second window. Continuous listening (B) is worth testing later as an opt-in when headphones with a mic are connected, which removes most of its noise and privacy risk.</p>', null],
+  ['How states are communicated', '<p>On screen always, with sound and haptics layered on top. See the state cards above. Each state change has a distinct earcon, so someone who isn’t looking can follow along.</p>', null],
+  ['Voice, text, haptics, or all?', '<p><b>All three, in layers.</b> The screen is the source of truth. Spoken replies are short (under 2 s), on by default, and can be set to Sounds only or Silent. Haptics help when the phone is in hand or a pocket. When VoiceOver is on, replies go through VoiceOver announcements.</p>', 'C relies more on voice; B speaks every turn.'],
+  ['When is confirmation required?', '<ul><li>Ambiguous target (two moves match, or “that” is unclear)</li><li>Values that are out of range or don’t fit (100 reps against a target of 10; a weight on a band move)</li><li>Changes spanning several moves, and cancelling the workout</li><li>Any safety event</li></ul><p>Everything else commits right away, with Undo.</p>', 'B uses implicit read-back on every set; C confirms each move and every skip.'],
+  ['When data is saved', '<p>Every committed command is <b>written straight to an on-device session draft</b> (an append-only event log), so it survives a crash or app kill. Logs become History entries <b>only at final review</b>. An unfinished draft is offered for resume the same day. If it’s still unfinished the next day, it’s <b>saved automatically to the day it happened</b>.</p>', null],
+  ['Seeing and correcting the last action', '<p>The receipt above the mic always shows the last action. Saying “Actually…” amends it; Undo reverts it; tapping any slot edits it. Named corrections (“change set one of band rotations to nine”) work anywhere, including the review.</p>', null],
+  ['Going out of order', '<p>Say a move’s name (fuzzy-matched, with aliases) or open <b>Moves</b>. Moves you skip past stay pending, not skipped. If two moves match, the app asks a clarification question.</p>', 'C has to re-plan its prompts after an off-script jump.'],
+  ['Prescribed vs completed', '<p>Targets are outlined, with grey numbers and the word “target”. Completed work is solid blue with white numbers. Falling short is shown as a blue outline with a SHORT chip, matching History’s hit / short / skip marks.</p>', null],
+  ['Speaking while the app responds', '<p>Tapping the mic cuts off the reply at once. The mic never opens while the app is speaking, so it can’t hear itself. Replies are kept under 2 s so the clash is rare.</p>', 'B allows interrupting by voice, which needs echo cancellation.'],
+  ['Switching to manual input', '<p><b>Type</b> is always in the dock, and every slot can be tapped. The sheets reuse the existing Log it controls (steppers, pain scale). Manual and voice entries are saved the same way.</p>', null],
+  ['After a pain or symptom event', '<ul><li>Record the symptom in the user’s words and stop the move if asked</li><li>Hold the mic and auto-advance; show the PT’s own note for that move</li><li>Offer Continue / End; never diagnose, never change the prescription</li><li>Red-flag words lead to a stop-exercising message with emergency guidance</li><li>The symptom carries into the review and History</li></ul>', 'The trigger threshold needs clinical input (see open questions).'],
+  ['Transcription, interpretation or connection failures', '<ul><li><b>No transcript:</b> keep the audio; show Try again / Type it</li><li><b>Unclear meaning:</b> show the transcript and ask a clarifying question or open the editor</li><li><b>Offline:</b> on-device transcription plus a local grammar for numbers, next, skip, pause and undo; anything harder is saved with its audio as “needs review” and settled in the review</li></ul><p>Nothing is ever lost.</p>', null],
+];
+const EDGES = [
+  { title: 'Resume after interruption', cap: 'The app was killed or the phone died mid-workout. The draft is intact. Today offers Resume, and Start over keeps nothing.', render: () => phone(`${statusBar()}<div class="screen"><div class="topbar"><span class="eyebrow">Tue · Nov 17</span></div><h1 class="display" style="margin-top:6px">Let’s move.</h1><div class="card" style="margin-top:20px;padding:20px"><div class="label">Workout in progress · paused 12 min ago</div><div style="font-size:27px;font-weight:800;letter-spacing:-.03em;margin-top:4px">2 of 5 moves done</div><div style="font-size:15px;font-weight:600;margin-top:2px">Next: Side plank, set 1</div><div class="startbtn"><span class="mc">${I('play', 14, 3)}</span>Resume workout</div><div style="text-align:center;font-size:14px;font-weight:800;text-decoration:underline;margin-top:12px">Review and save what’s done</div></div><div class="rule" style="margin-top:20px"></div>${R.map((e, i) => `<div class="item"><span class="tk ${i === 0 ? 'short' : i === 1 ? 'hit' : ''}"></span><span class="txt"><span class="name">${e.name}</span><span class="meta">${presc(e)}</span></span>${i === 0 ? '<span class="res">10·10·8</span>' : i === 1 ? '<span class="res">3 × 10</span>' : ''}</div>`).join('')}</div><div class="nav"><span class="on">Today</span><span>History</span><span>Me</span></div>`) },
+  { title: 'Offline', cap: 'Simple commands still work through on-device transcription and a local grammar. Anything complex is kept with its audio and marked “needs review”.', render: () => screenA({ ...SNAP.s14, work: { ...SNAP.s14.work, row: [E(12, { x: '10 lb' })] } }, { below: `<div class="banner">${I('offline', 18)}<span>Offline · simple commands only. Everything is saved on this phone.</span></div>`, float: receipt('Kept for review · “felt it more on the left side, maybe…”', 'Saved your note. We’ll sort it out at the end.', ['Play', 'Edit'], true) }) },
+  { title: 'Red-flag symptom', cap: 'Words like chest pain, dizziness, numbness that spreads, shortness of breath or a fall. The app stops the workout flow and gives neutral, standard guidance. It doesn’t diagnose.', render: () => screenA(SNAP.s13, { mic: 'off', overlay: `<div class="dim"></div><div class="sheet ink" style="gap:14px"><div class="grab" style="background:var(--inksoft);margin-bottom:0"></div><span class="label" style="color:var(--sign)">Stop exercising</span><div style="font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1">You mentioned feeling dizzy.</div><div style="font-size:16px;font-weight:600;line-height:1.5;color:var(--inkmuted)">Stop and rest now. If it’s severe, sudden, or comes with chest pain or trouble breathing, call 911.</div><div class="btn">End workout and review</div><div class="btn ghost" style="background:transparent;color:var(--paper);border-color:var(--paper)">I’m okay, keep paused</div><div class="voline">${I('spk', 16)}“Let’s stop here. If it’s severe, call 911.”</div></div>` }) },
+  { title: 'Discard workout', cap: 'The only destructive action. It always asks first, says what will be lost, and offers saving instead.', render: () => reviewScreen({ overlay: `<div class="dim"></div><div class="sheet" style="gap:12px"><div class="grab"></div><div style="font-size:26px;font-weight:800;letter-spacing:-.03em">Discard this workout?</div><div style="font-size:15px;font-weight:600;color:var(--muted);line-height:1.5">10 logged sets and your shoulder note will be deleted. This can’t be undone.</div><div class="btn ink">Save instead</div><div class="btn ghost">Discard</div></div>` }) },
+];
+const OPENQ = [
+  ['What triggers the symptom flow?', 'Proposed: any pain of 5/10 or more, a rise of 3 or more during the session, or symptom words. Red-flag words need a clinically reviewed list before launch.'],
+];
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+const stateObj = { dir: 'A', view: 'board', step: 1 };
+const $ = s => document.querySelector(s);
+const fid = (d, n) => `${d}·${typeof n === 'number' ? String(n).padStart(2, '0') : n.padStart(3, '0')}`;
+const pick = (x, d) => (x && typeof x === 'object' && !Array.isArray(x)) ? x[d] : x;
+
+function caption(step, d, big = false) {
+  return `<div class="say">
+    <em>User</em><span class="u">${step.user}</span>
+    <em>App</em><span>${pick(step.app, d)}</span>
+    <em>Why</em><span class="n">${pick(step.note, d)}</span>
+  </div>`;
+}
+function renderSummary() {
+  const D = DIRS[stateObj.dir];
+  $('#dir-summary').innerHTML = `<div class="dirsum ${D.pick ? 'pick' : ''}">
+    <div><h3>${D.name}${D.pick ? ' · recommended' : ''}</h3><p class="tag">${D.tag}</p><p>${D.body}</p></div>
+    <div class="rules">${D.rules.map(([k, val]) => `<em>${k}</em><span>${val}</span>`).join('')}</div>
+  </div>`;
+}
+function renderBoard() {
+  const d = stateObj.dir;
+  return `<div class="stage-head"><h2>The full flow · ${DIRS[d].name}</h2><p>17 steps plus 7b, from Today to the saved session. Frames 1 and 15–17 are shared by all three directions; frames 2–14 are this direction’s core workout screen.</p></div>
+  <div class="row board">${STEPS.map(s => `<figure id="f-${d}-${s.n}">${s.render[d]()}<figcaption><span class="fid"><code>${fid(d, s.n)}</code><b>${s.title}</b></span>${caption(s, d)}</figcaption></figure>`).join('')}</div>`;
+}
+function renderWalk() {
+  const d = stateObj.dir, i = stateObj.step - 1, s = STEPS[i];
+  return `<div class="stage-head"><h2>Walkthrough · ${DIRS[d].name}</h2><p>Step through the session one frame at a time. Switch direction above and you stay on the same step.</p></div>
+  <div class="walk">
+    <div>${s.render[d]()}</div>
+    <div class="panel">
+      <span class="count">Frame ${s.n} · ${i + 1} of ${STEPS.length} · <code style="font-family:var(--font)">${fid(d, s.n)}</code></span>
+      <h3>${s.title}</h3>
+      ${caption(s, d, true)}
+      <div class="navrow">
+        <button class="navbtn" data-go="-1" ${i === 0 ? 'disabled' : ''}>← Back</button>
+        <button class="navbtn go" data-go="1" ${i === STEPS.length - 1 ? 'disabled' : ''}>Next →</button>
+      </div>
+      <div class="stepchips">${STEPS.map((x, j) => `<button class="stepchip" data-step="${j + 1}" aria-current="${x === s}" title="${x.title}">${x.n}</button>`).join('')}</div>
+      <span class="kbdhint">Keys: <kbd>←</kbd> <kbd>→</kbd> step · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch direction (A, B, C)</span>
+    </div>
+  </div>`;
+}
+function renderSide() {
+  const s = STEPS[stateObj.step - 1];
+  return `<div class="stage-head"><h2>Side by side · step ${s.n}: ${s.title}</h2><p>The same moment in all three directions. Pick a step:</p></div>
+  <div class="stepchips">${STEPS.map((x, j) => `<button class="stepchip" data-step="${j + 1}" aria-current="${x === s}" title="${x.title}">${x.n}</button>`).join('')}</div>
+  <div class="row board">${['A', 'B', 'C'].map(d => `<figure>${s.render[d]()}<figcaption><span class="fid"><code>${fid(d, s.n)}</code><b>${DIRS[d].name}</b></span>${caption(s, d)}</figcaption></figure>`).join('')}</div>`;
+}
+function renderView() {
+  $('#view').innerHTML = stateObj.view === 'board' ? renderBoard() : stateObj.view === 'walk' ? renderWalk() : renderSide();
+  document.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dir === stateObj.dir));
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === stateObj.view));
+  $('#dir-summary').hidden = stateObj.view === 'side';
+}
+function renderStatic() {
+  $('#cmp-table').innerHTML = `<table class="cmp"><thead><tr><th></th>${['A', 'B', 'C'].map(d => `<th class="${DIRS[d].pick ? 'pick' : ''}">${DIRS[d].name}<small>${DIRS[d].tag}</small></th>`).join('')}</tr></thead><tbody>
+    ${CMP.map(([k, ...cols]) => `<tr><th scope="row">${k}</th>${cols.map((c, i) => `<td class="${i === 0 ? 'pick' : ''}">${c.length === 1 ? c[0] : `<ul>${c.map(x => `<li>${x}</li>`).join('')}</ul>`}</td>`).join('')}</tr>`).join('')}
+  </tbody></table>`;
+  $('#verdict').innerHTML = `<h3>Recommendation: Direction A, Set Ladder, with two pieces borrowed</h3>
+    <p>A gives the most trustworthy data for the least new risk. The mic is open only when the user asks, so a noisy gym can’t write to the log. Instant commit with a visible receipt keeps logging a set to one tap and one sentence. It also extends the voice pipeline that already exists, instead of replacing it with a continuous audio stack.</p>
+    <ul>
+      <li><b>From C:</b> large, glanceable type and state on the workout screen. The app only listens without a tap after it has asked a question.</li>
+      <li><b>From B:</b> a “Session log” drawer (pull up on the receipt) showing every heard sentence and what it did, for auditing and for correcting by name.</li>
+      <li><b>Later experiment:</b> “Keep listening while headphones are connected”, which tests B’s hands-free model where its noise and privacy risks are smallest.</li>
+    </ul>`;
+  $('#state-cards').innerHTML = STATES.map(([k, t, d, mods]) => `<div class="statecard"><div class="dockdemo">${micA(k)}</div><b>${t}</b><small>${d}</small><div class="mods">${mods.map(m => `<span class="mod">${m}</span>`).join('')}</div></div>`).join('');
+  $('#qa').innerHTML = QA.map(([q, a, alt], i) => `<div class="qcard"><h4><span>${i + 1}</span>${q}</h4>${a}${alt ? `<p class="alt">${alt}</p>` : ''}</div>`).join('');
+  $('#edge-row').innerHTML = EDGES.map((e, i) => `<figure>${e.render()}<figcaption><span class="fid"><code>E·0${i + 1}</code><b>${e.title}</b></span><small style="font-size:13.5px;line-height:1.5;color:var(--muted)">${e.cap}</small></figcaption></figure>`).join('');
+  $('#openq').innerHTML = OPENQ.map(([q, a]) => `<li><b>${q}</b><span>${a}</span></li>`).join('');
+}
+
+/* hash: #A, #B-walk-6, #side-9 */
+function readHash() {
+  const h = location.hash.replace('#', '');
+  const m = h.match(/^([ABC])?(?:-?(board|walk|side))?(?:-(\d+))?$/i);
+  if (!m) return;
+  if (m[1]) stateObj.dir = m[1].toUpperCase();
+  if (m[2]) stateObj.view = m[2];
+  if (m[3]) stateObj.step = Math.min(Math.max(+m[3], 1), STEPS.length);
+}
+function writeHash() {
+  const h = `${stateObj.dir}-${stateObj.view}${stateObj.view === 'board' ? '' : '-' + stateObj.step}`;
+  history.replaceState(null, '', '#' + h);
+}
+function update() { renderSummary(); renderView(); writeHash(); }
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button');
+  if (!t) return;
+  if (t.dataset.dir) stateObj.dir = t.dataset.dir;
+  else if (t.dataset.view) stateObj.view = t.dataset.view;
+  else if (t.dataset.go) stateObj.step = Math.min(Math.max(stateObj.step + +t.dataset.go, 1), STEPS.length);
+  else if (t.dataset.step) stateObj.step = +t.dataset.step;
+  else if (t.dataset.z) { document.documentElement.style.setProperty('--z', t.dataset.z); document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b === t)); try { localStorage.setItem('vw-z', t.dataset.z); } catch (e) {} return; }
+  else return;
+  update();
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.closest('input, textarea')) return;
+  if (ev.key === 'ArrowRight' && stateObj.view !== 'board') { stateObj.step = Math.min(stateObj.step + 1, STEPS.length); update(); }
+  else if (ev.key === 'ArrowLeft' && stateObj.view !== 'board') { stateObj.step = Math.max(stateObj.step - 1, 1); update(); }
+  else if (['1', '2', '3'].includes(ev.key)) { stateObj.dir = 'ABC'[+ev.key - 1]; update(); }
+});
+(function init() {
+  let z = '.82';
+  try { z = localStorage.getItem('vw-z') || z; } catch (e) {}
+  document.documentElement.style.setProperty('--z', z);
+  document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z));
+  readHash();
+  renderStatic();
+  update();
+})();
+</script>
+</body>
+</html>
