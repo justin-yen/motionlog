@@ -3,6 +3,7 @@ import Foundation
 protocol PTRepository: Sendable {
     func todayRoutine() async throws -> Routine
     func saveLog(_ draft: ExerciseLogDraft) async throws -> ExerciseLog
+    func saveWorkout(_ workout: WorkoutSave) async throws -> [ExerciseLog]
     /// Logs performed in [start, end), newest first.
     func logs(from start: Date, to end: Date) async throws -> [ExerciseLog]
     func reorder(routineID: UUID, itemIDs: [UUID]) async throws
@@ -21,6 +22,27 @@ actor MockPTRepository: PTRepository {
     private var pastRoutines: [Routine] = []
     private var library = [SampleData.bridge, SampleData.standingRow, SampleData.heelRaise, SampleData.clamshell]
     private var todayRoutineRequests = 0
+    private let workoutHistoryURL: URL?
+
+    init(persistWorkouts: Bool = false) {
+        let url = URL.applicationSupportDirectory.appending(path: "MockWorkoutHistory.json")
+        workoutHistoryURL = persistWorkouts ? url : nil
+        if persistWorkouts, let data = try? Data(contentsOf: url),
+           let saved = try? JSONDecoder().decode([ExerciseLog].self, from: data) {
+            logs = saved
+        }
+    }
+
+    func saveWorkout(_ workout: WorkoutSave) async throws -> [ExerciseLog] {
+        let saved = workout.moves.map(\.log)
+        let updated = logs.filter { $0.sessionID != workout.id } + saved
+        if let workoutHistoryURL {
+            try FileManager.default.createDirectory(at: workoutHistoryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(updated.filter { $0.sessionID != nil }).write(to: workoutHistoryURL, options: .atomic)
+        }
+        logs = updated
+        return saved
+    }
 
     func todayRoutine() async throws -> Routine {
         todayRoutineRequests += 1
@@ -124,10 +146,10 @@ enum SampleData {
         title: "Today’s Routine",
         scheduledFor: .now,
         routineItems: [
-            RoutineItem(id: UUID(), exercise: bridge, position: 0, targetDurationSeconds: 45),
-            RoutineItem(id: UUID(), exercise: standingRow, position: 1, targetSets: 3, targetReps: 10, targetBandResistance: "Red band"),
-            RoutineItem(id: UUID(), exercise: heelRaise, position: 2, targetSets: 2, targetReps: 12),
-            RoutineItem(id: UUID(), exercise: clamshell, position: 3, targetSets: 2, targetReps: 10, targetBandResistance: "Green band")
+            RoutineItem(id: UUID(uuidString: "20000000-0000-0000-0000-000000000001")!, exercise: bridge, position: 0, targetDurationSeconds: 45),
+            RoutineItem(id: UUID(uuidString: "20000000-0000-0000-0000-000000000002")!, exercise: standingRow, position: 1, targetSets: 3, targetReps: 10, targetBandResistance: "Red band"),
+            RoutineItem(id: UUID(uuidString: "20000000-0000-0000-0000-000000000003")!, exercise: heelRaise, position: 2, targetSets: 2, targetReps: 12),
+            RoutineItem(id: UUID(uuidString: "20000000-0000-0000-0000-000000000004")!, exercise: clamshell, position: 3, targetSets: 2, targetReps: 10, targetBandResistance: "Green band")
         ]
     )
 }

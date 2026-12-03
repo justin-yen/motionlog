@@ -2,7 +2,7 @@
 
 **Status:** MVP implemented; pull-request smoke tier passing, full and stability baselines pending
 
-**Last updated:** November 17, 2026
+**Last updated:** December 2, 2026
 
 **Owner:** MotionLog
 
@@ -10,7 +10,7 @@
 
 MotionLog converts a retained exercise voice note into a transcript, sends the transcript and exercise context to the `parse-exercise-log` Supabase Edge Function, and uses the response to prefill an editable exercise-log form. The MVP needs a repeatable evaluation pipeline that can detect regressions without requiring a person to record every utterance manually.
 
-The pipeline generates and caches synthetic audio fixtures from labeled exercise-log scenarios, runs those fixtures through MotionLog's simulator Whisper transcription path and remote structured-data parser, and scores the resulting fields against ground truth. It provides a fast smoke suite for pull requests, a full semantic-coverage suite, and a repeated-run stability suite.
+The version 1 pipeline generates and caches synthetic audio fixtures, runs them through the Simulator’s Whisper transcription path and hosted structured-data parser, and scores the resulting fields against ground truth. It provides smoke, full, and stability tiers. The workout flow adds a version 2 command interpreter and a separate Simulator regression suite covering final per-set values and session state.
 
 ## Problem
 
@@ -69,7 +69,9 @@ The expected parser response is version 1 and contains these nullable fields:
 - `each_side`
 - `notes`
 
-Prescription targets are context, not evidence of completed work. An omitted or ambiguous value must remain `null` rather than being copied from the prescription or guessed.
+Version 1 withholds prescribed values from the model and leaves omitted or ambiguous performed values unset.
+
+In a workout, push-to-talk records one clip and transcribes it with `SpeechAnalyzer` on iOS 26, with the existing on-device legacy recognizer on older phones and a localhost Whisper fallback in the Simulator. The client runs the transcript through `WorkoutInterpreter` with the current move, slot and last action. It then applies the version 2 commands as one journal action or asks a two-option question where a value or target is ambiguous. An explicit timed completion such as “That’s one” uses the prescribed duration on the client, per the workout PRD. Other absent performed values remain unset. The client checks explicit symptoms and pain ratings of 5/10 or higher, retaining the patient’s wording. When the local grammar cannot resolve an online command, the authenticated client sends the transcript and move context to `interpret-session-command`. The Edge Function sends the transcript to OpenAI with temporary move references, names, tracking modes, and slot context. The provider receives no audio, account identifier, stable routine identifier, or prescribed reps, durations, resistance, and weights. The client keeps clearly unrelated microphone input on the device. It retains the recording for Review when the fallback is unavailable or returns an unresolved command. Recognized red flags take the immediate on-device safety path. The ordinary symptom sheet checks local answer phrases first, including “continue.” Other relevant replies use the authenticated `safety_answer` mode, which sends just the transcript to the provider for a continue, end, or unclear classification. Unclear results and failures leave the sheet open. The red-flag sheet accepts touch actions only. Regression cases cover local answers, hosted paraphrases, uncertainty, unrelated speech, and an unavailable provider.
 
 ## Users of the evaluation
 
@@ -173,7 +175,9 @@ Notes are evaluated using expected presence plus versioned required and forbidde
 - **Schema validation:** Pydantic models match the version 1 parser contract.
 - **Scoring:** A deterministic MotionLog-specific scorer computes per-run, category, scenario, and tier metrics.
 - **Reports:** Every run produces console/Markdown, self-contained HTML, JSON, and JUnit XML reports.
-- **Continuous integration:** `.github/workflows/audio-to-structure-eval.yml` runs unit tests and the smoke tier for relevant pull requests; all tiers are selectable with `workflow_dispatch`.
+- **Continuous integration:** `.github/workflows/audio-to-structure-eval.yml` runs unit tests and the version 1 smoke tier for relevant pull requests; all tiers are selectable with `workflow_dispatch`.
+- **Workout interpretation regression suite:** `ios/PTTrackerTests/WorkoutSessionTests.swift` runs the production local grammar and action reducer in the Simulator. It covers multiple sets with carry-forward, 30/25/15-second overrides, correction and Undo, move and numeric ambiguity, a complete note, a timed completion with skip and verbatim symptom, the pain threshold, red flags, and relaunch and next-day recovery. The suite feeds fixed transcripts directly into the workout interpreter. Recorded Simulator walkthroughs exercise the microphone, UI and transcription separately. The suite also checks local-first routing, the minimal network request, and retention when a hosted request fails.
+- **Workout Edge contract tests:** `deno test supabase/functions/_shared/workout-command.test.ts` checks the version 2 context and output boundary with synthetic fixtures for multi-set defaults and exceptions, named corrections, notes, pain, verbatim symptoms, and clarifications. Hosted smoke testing uses the authenticated endpoint and synthetic transcripts. The Edge contract requires explicit set-count evidence for multiple sets, so a dozen reps cannot turn into a dozen sets. These cases are separate from the Python version 1 audio scores.
 
 ### Pipeline flow diagram
 
@@ -196,7 +200,7 @@ flowchart TD
 
     H --> I[POST audio to localhost Whisper<br/>/transcribe]
     I --> J[Capture actual transcript]
-    J --> K[Authenticate Supabase test user]
+    J --> K[Authenticate Supabase test user for the version 1 eval]
     K --> L[POST transcript and exercise context<br/>to parse-exercise-log]
     L --> M[OpenAI-backed structured extraction<br/>semantic evidence and negation rules]
     M --> N[Pydantic version 1 schema validation]
@@ -219,11 +223,42 @@ flowchart TD
     L -. parser failure .-> Y
     N -. schema failure .-> Y
     Y --> P
+
+    WA[Workout push-to-talk] --> WV[Measure mic activity and wait for two seconds of quiet]
+    WV --> WB[Final transcription via Apple Speech or Simulator Whisper]
+    WB --> WQ{Answering the ordinary symptom sheet?}
+    WQ -->|Yes| WA1[Match a local continue or end phrase]
+    WQ -->|No| WC[Workout local grammar and session context]
+    WA1 -->|Unmatched and relevant| WA2[Authenticated safety-answer classifier]
+    WA1 -->|Matched| WA3[Continue workout or show Review]
+    WA1 -->|Unrelated or unavailable| WA4[Keep sheet open]
+    WA2 -->|Clear and grounded| WA3
+    WA2 -->|Unclear or failed| WA4
+    WT[Fixed workout regression transcripts] --> WC
+    WC --> WD{Resolved locally?}
+    WD -->|Yes| WE[Validate values, resolve ambiguity and inspect symptoms]
+    WD -->|Unresolved online| WI[Authenticated Supabase workout Edge Function]
+    WD -->|Unresolved offline| WF[Retain recording for review]
+    WD -->|Recognized red flag| WR[Apply local stop-exercising flow immediately]
+    WI --> WJ[OpenAI structured output using temporary move references]
+    WJ --> WK[Validate version 2 and restore client move references]
+    WK -->|Usable| WE
+    WI -. unavailable .-> WF
+    WK -->|Unresolved or invalid| WF
+    WE --> WN[Fill missing values locally for confirmed set counts]
+    WN --> WG[Append change to workout journal]
+    WR --> WG
+    WG --> WH[Assert sets, corrections, notes, safety state and save behavior]
+    WG --> WQF[Final move countdown opens Review]
+    WQF --> WQH[Save per-set results and update the History month]
+    WS[Synthetic Edge contract fixtures] --> WK
 ```
 
-The runner must not silently use the local deterministic parser if the remote parser fails. A fallback would hide availability or model regressions. Failures must be recorded against the stage that produced them.
+The version 1 runner must not silently use the local deterministic parser if the remote parser fails. A fallback would hide availability or model regressions. Failures must be recorded against the stage that produced them.
 
 The hosted extraction instructions explicitly require semantic evidence for every numeric field. Bare numbers remain unstructured, set count is never inferred from a repetition report, and numeric phrases inside negations, hypotheticals, examples, quotations, or record-writing instructions are ignored. These rules address the first smoke baseline's ambiguity and adversarial false-fill failures while preserving affirmative statements such as "pain was five after the exercise."
+
+Workout capture meters each microphone buffer and ends after two seconds below the audio threshold once the user starts speaking. This clock runs before transcription and includes quiet or unrecognized speech above the threshold. The app transcribes the completed clip, then runs the existing workout interpreter and relevance checks. A confirmed set count can omit reps, duration, and resistance from the command. The app applies the prescribed values locally while preserving explicit quantities, overrides, and carry-forward references. Swift tests cover the timing and projection. Edge Function tests confirm that a repetition count cannot be returned as a completed set count.
 
 ### Current baseline
 

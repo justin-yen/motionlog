@@ -1,8 +1,8 @@
 # Voice-first workout session PRD
 
-**Status:** Design approved (Direction A, Set Ladder); ready for implementation. Per-set schema approved. One decision is still open (the symptom trigger), with a proposed default.
+**Status:** Design approved (Direction A, Set Ladder). Per-set schema and symptom trigger approved.
 
-**Last updated:** November 30, 2026
+**Last updated:** December 2, 2026
 
 **Owner:** MotionLog
 
@@ -90,8 +90,8 @@ The mic bar is the only yellow element on the workout screen. Its colour and lab
 
 **Mic rules:**
 
-- **Push-to-talk.** Tap once and speak; recording ends after about **1.2 s of silence** or on a second tap. Press-and-hold also works.
-- **The mic only opens without a tap right after the app asks a question:** which exercise (A·09), which move ("What do I have left?", A·10), or keep going / end after a symptom (A·12). It opens as **one 6-second window**. When the window ends, the question stays on screen and nothing changes.
+- **Push-to-talk.** Tap once and speak; once speech starts, recording waits for **two seconds of quiet** or a second tap. The mic uses the recorded audio level so quieter or unrecognized words still extend the window. Transcription starts after recording ends. Press-and-hold also works.
+- **The mic only opens without a tap right after the app asks a question:** which exercise (A·09), which move ("What do I have left?", A·10), or keep going / end after a symptom (A·12). The patient has **six seconds to start answering**. If no answer begins, the question stays on screen.
 - **The mic never opens while the app is speaking.** Tapping the mic cuts the speech off immediately. Keep spoken replies under 2 seconds.
 - **Sheets that need voice show their own mic or listening row,** because they cover the dock: the Moves sheet, the safety sheet, the review screen and the review edit sheet.
 - **The iOS mic indicator** should only be lit while actually listening.
@@ -113,13 +113,14 @@ While thinking, a panel above the dock shows **only what will be saved**:
 ### Multi-set logging (A·07, A·07b)
 
 - "Did two more, ten each, same band." Both sets are logged as **one action**, so one Undo reverts both. "Same band" or "same weight" carries forward from the **previous set in this session**, never from the prescription.
+- **Set count only:** “I did three sets” logs three sets using the prescribed duration or reps and any prescribed resistance. Stated values and per-set exceptions take precedence. Explicit “same band” or “same weight” still refers to a set already logged in this workout.
 - **All sets with per-set exceptions (A·07b):** "Three sets of side plank, thirty seconds each. The second was only 25 and the third only 15." The interpreter applies a default to every set, then the exceptions to the named sets. This gives 30 / 25 / 15, with sets 2 and 3 marked short. It's still one action and one receipt ("All 3 sets · 30, 25, 15 sec"). The same pattern covers band, weight, pain, or a note on one set ("the last set was with the green band").
 
 ### Auto-advance (A·07)
 
-- After the last prescribed set, show **"Next: <full exercise name> · 10 s"** with a **Stay** button and a draining bar. When it runs out, move to the next move that isn't done, in routine order.
-- **Tapping the mic pauses the countdown.** **A correction cancels it**, and the patient stays on the current move.
-- Pause and safety events also stop auto-advance.
+- After the last prescribed set, show **"Next: <full exercise name> · 10 s"** next to the receipt, with a **Stay** button and a draining bar. When it runs out, move to the next move that isn't done, in routine order.
+- After the last move is handled, show **“Workout ends in 10 s”** with the same countdown and **Stay** action. When it runs out, open Review so the patient can confirm and save to History.
+- Voice input, editing, scrolling, sheets, and playback pause the countdown. It resumes with the remaining time when those interactions end. **Stay** cancels it. A safety prompt takes over navigation until it is resolved.
 
 ### Corrections (A·08)
 
@@ -129,7 +130,7 @@ While thinking, a panel above the dock shows **only what will be saved**:
 
 ### Clarification (A·09)
 
-- When a command could mean more than one thing, ask **one short question with two options**, never an open "what do you mean?". It shows as an ink question card ("Which wall slide?" → **Facing wall** / **Facing forward**), spoken aloud, with the 6-second answer window.
+- When a command could mean more than one thing, ask **one short question with two options**, never an open "what do you mean?". It shows as an ink question card ("Which wall slide?" → **Facing wall** / **Facing forward**), spoken aloud, with six seconds to begin answering and room for natural pauses once speech starts.
 - Ask when:
   - the target is ambiguous (two moves match, or "that" is unclear);
   - a value is implausible or doesn't fit (100 reps against a target of 10; a weight on a band move; "ten, well, maybe eight");
@@ -162,12 +163,12 @@ Example: "That's one. Skip the rest — my shoulder feels pinchy."
    - **From your PT** with that exercise's `pt_note`, if there is one;
    - the copy: "MotionLog can't assess symptoms. If it's sharp, getting worse, or doesn't settle, stop and contact your PT."
    - Buttons: **Continue to <next move>** and **End workout**.
-3. Speak: "Noted. I've stopped side plank. Do you want to keep going?" Open the 6-second window, which **accepts only "keep going" or "end"**. Auto-advance stays paused until the patient chooses.
+3. Speak: "Noted. I've stopped side plank. Do you want to keep going?" Open the response window. It gives the patient six seconds to begin, then waits for two seconds of quiet. The app recognizes “continue,” “keep going,” and the standard end phrases on-device. Other relevant replies can use the hosted classifier. Unclear replies or a service failure leave the sheet open and auto-advance paused.
 4. **Never diagnose. Never change or suggest changes to the prescription.** Use a calm, neutral tone, with no alarm.
 5. **Red flags** (chest pain, dizziness, numbness or tingling that spreads, shortness of breath, a fall) show a **Stop exercising** sheet instead: "Stop and rest now. If it's severe, sudden, or comes with chest pain or trouble breathing, call 911." The buttons are **End workout and review** and **I'm okay, keep paused**. The mic stays off.
 6. Symptoms carry into the review and into History.
 
-What triggers this flow is an open decision (see below).
+The sheet opens for explicit symptoms or a pain rating of 5/10 or more. A rise below 5/10 leaves the sheet closed. Red flags follow the separate stop-exercising flow.
 
 ### Pause and resume (A·13)
 
@@ -222,7 +223,7 @@ Reached by "stop / finish the workout", the **End** pill, or "skip the rest of t
 
 ## Commands the interpreter must handle
 
-Each utterance becomes one **command**. Commands are interpreted with session context: the routine (exercise names, tracking mode, set counts), the current move and set, and the last action. **Prescription targets must still never be treated as completed values.**
+Each utterance becomes one **command**. Commands are interpreted with session context: the routine (exercise names, tracking mode, set counts), the current move and set, and the last action. **Prescription targets are withheld from model inference.** During a timed move, an explicit completion such as “That’s one” without a duration counts as one set at the prescribed duration. The client resolves that confirmation locally. If the patient gives a set count without a quantity, the client fills prescribed values for those sets.
 
 | Intent | Examples | Effect |
 |---|---|---|
@@ -236,30 +237,11 @@ Each utterance becomes one **command**. Commands are interpreted with session co
 | `undo` | "undo"; "never mind" | Same as the Undo button. |
 | `unclear` | anything else | A clarification question, or "Didn't catch that" with Try again / Type it. |
 
-**Proposed response shape** (extend `parse-exercise-log` into a versioned `interpret-session-command` function, or add `version: 2`):
+**Interpreter contract.** The version 2 endpoint `interpret-session-command` returns an array of commands or one clarification. A set report carries optional shared `defaults` and per-set exceptions in `sets`. Clarification options each carry a label and resolved commands. A missing `itemID` refers to the current move, or the last action for an implicit correction. See the [API contract](../api-contract.md#workout-command-interpretation).
 
-```json
-{
-  "version": 2,
-  "commands": [
-    {
-      "intent": "log_sets",
-      "target": { "routine_item_id": "uuid", "match": "current|named|last_action" },
-      "sets": [
-        { "index": 1, "reps": 10, "duration_seconds": null, "band_resistance": "Red band",
-          "weight_value": null, "weight_unit": null, "pain": 2, "note": "Felt it more on the left side." }
-      ],
-      "carry_forward_from_previous": false
-    },
-    { "intent": "symptom", "text": "Shoulder feels pinchy", "red_flag": false }
-  ],
-  "clarification": null
-}
-```
+**Fast path.** A local grammar handles “next,” “previous,” “pause,” “resume,” “undo,” “skip this,” “what’s next,” and simple numbers such as “ten” or “thirty seconds.”
 
-`clarification`, when present, is `{ "question": "Which wall slide?", "options": [{ "label": "Facing wall", "routine_item_id": "…" }, …] }`. The client resolves `match` against its own session state, not the model's.
-
-**Fast path:** a local grammar handles "next", "previous", "pause", "resume", "undo", "skip this", "what's next", and simple numbers ("ten", "thirty seconds") without a network call. This is also the offline path.
+**Hosted fallback.** Unresolved online transcripts, including ones that mention pain or symptoms, can go to OpenAI through the authenticated Supabase function. The request contains the transcript and the context needed to refer to moves and sets. Recognized red flags stay on the immediate local safety path. An unavailable or inconclusive fallback leaves the recording for Review.
 
 **Latency target:** under 2 s from end of speech to commit, for typical utterances.
 
@@ -371,7 +353,7 @@ Current Today and History code reads these columns, so keep them filled whenever
 ### Code that must change
 
 - **Skipped logs:** a log that's skipped with no sets currently renders as "Completed" (`ExerciseLog.summary` falls back to it) and counts as done. With decision 4 (skipped counts as handled), `isDone` can stay true, but every place that shows a result must read `status` and show **Skipped** with the dashed mark. That's Today rows, exercise detail and History.
-- **History:** at minimum, show skipped moves and symptoms. Rendering per-set detail in History can follow later.
+- **History:** Show skipped moves and symptoms. Check individual sets against the plan when determining whether a move is on target. A complete day increments the monthly summary when the saved logs arrive.
 
 Update `docs/api-contract.md` with the new tables and the save flow.
 
@@ -393,7 +375,7 @@ Update `docs/api-contract.md` with the new tables and the save flow.
 | Live transcript while talking | None; the waveform only |
 | Interpretation display | Chips plus full-text notes; no transcript |
 | Confirmation | Only for ambiguity, implausible values, multi-move changes, cancel, and safety |
-| Auto-advance | Yes, 10 s countdown with Stay; a mic tap pauses it; a correction cancels it |
+| Auto-advance | 10 s countdown with Stay. Interaction pauses it until the patient finishes. |
 | Multi-set reports | One action and one Undo; default plus per-set exceptions supported |
 | Notes | Non-value details become a note on the set, shown in full |
 | Varying band or weight | Per-set values in the review, with the change highlighted |
@@ -406,9 +388,9 @@ Update `docs/api-contract.md` with the new tables and the save flow.
 | Per-set storage | `exercise_sets` table plus `status` / `symptom_text` on `exercise_logs` and `ended_by` on `sessions`, as specified above |
 | Spoken replies | On by default, including on the phone speaker; Sounds only and Silent as settings |
 
-## Open decision (proposed default)
+## Symptom trigger
 
-1. **What triggers the symptom flow:** any pain of 5/10 or more, a rise of 3 or more within the session, or symptom words. *The red-flag word list needs clinical review before launch.*
+A pain rating of 5/10 or more, or explicit symptom words, opens the sheet. The red-flag word list needs clinical review before launch.
 
 ## Suggested phasing
 
@@ -424,7 +406,7 @@ The example session must work end to end in the iOS Simulator, by voice and by t
 1. Start workout from Today → Band external rotation, set 1 of 3.
 2. "I did ten reps with the red band. Pain was two. Felt it more on the left side." → set 1 commits; the panel showed four chips plus the note; the receipt offers Undo.
 3. "Did two more, ten each, same band." → sets 2–3 commit as one action, and the 10 s countdown starts.
-4. Tap the mic, then "Actually, the last one was eight." → set 3 becomes 8 (struck 10), the countdown is cancelled, and no new set is added.
+4. Tap the mic, then "Actually, the last one was eight." → set 3 becomes 8 (struck 10), the countdown resumes after the correction, and no new set is added.
 5. "Next, the wall slide." → "Which wall slide?" → "Facing wall" → that move becomes current.
 6. Logging all three sets at once with per-set exceptions produces the right values and one Undo.
 7. "What do I have left?" → the Moves sheet and spoken list → "Side plank" → it jumps there; skipped-past moves stay pending.

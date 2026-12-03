@@ -61,7 +61,8 @@ actor SupabaseClient {
 
     func invokeFunction<Request: Encodable & Sendable>(
         _ name: String,
-        body: Request
+        body: Request,
+        timeout: TimeInterval? = nil
     ) async throws -> Data {
         let encodedBody = try JSONEncoder().encode(body)
         return try await request(
@@ -69,15 +70,16 @@ actor SupabaseClient {
             method: "POST",
             body: nil,
             rawBody: encodedBody,
-            authenticated: true
+            authenticated: true,
+            timeout: timeout
         )
     }
 
-    func uploadAudio(_ data: Data, path: String) async throws {
-        try await uploadAudio(data, path: path, canRefresh: true)
+    func uploadAudio(_ data: Data, path: String, upsert: Bool = false) async throws {
+        try await uploadAudio(data, path: path, upsert: upsert, canRefresh: true)
     }
 
-    private func uploadAudio(_ data: Data, path: String, canRefresh: Bool) async throws {
+    private func uploadAudio(_ data: Data, path: String, upsert: Bool, canRefresh: Bool) async throws {
         guard let url = URL(string: "/storage/v1/object/session-audio/\(path)", relativeTo: baseURL),
               let session else { throw ClientError.invalidResponse }
         var request = URLRequest(url: url)
@@ -85,13 +87,13 @@ actor SupabaseClient {
         request.setValue(anonKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("audio/mp4", forHTTPHeaderField: "Content-Type")
-        request.setValue("false", forHTTPHeaderField: "x-upsert")
+        request.setValue(upsert ? "true" : "false", forHTTPHeaderField: "x-upsert")
         request.httpBody = data
         let (responseData, response) = try await urlSession.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
         if http.statusCode == 401, canRefresh {
             _ = try await refreshSession()
-            return try await uploadAudio(data, path: path, canRefresh: false)
+            return try await uploadAudio(data, path: path, upsert: upsert, canRefresh: false)
         }
         if http.statusCode == 401 {
             signOut()
@@ -112,10 +114,12 @@ actor SupabaseClient {
         rawBody: Data? = nil,
         authenticated: Bool,
         prefer: String? = nil,
-        canRefresh: Bool = true
+        canRefresh: Bool = true,
+        timeout: TimeInterval? = nil
     ) async throws -> Data {
         guard let url = URL(string: path, relativeTo: baseURL) else { throw ClientError.invalidResponse }
         var urlRequest = URLRequest(url: url)
+        if let timeout { urlRequest.timeoutInterval = timeout }
         urlRequest.httpMethod = method
         urlRequest.setValue(anonKey, forHTTPHeaderField: "apikey")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -141,7 +145,8 @@ actor SupabaseClient {
                 rawBody: rawBody,
                 authenticated: true,
                 prefer: prefer,
-                canRefresh: false
+                canRefresh: false,
+                timeout: timeout
             )
         }
         if authenticated, http.statusCode == 401 {

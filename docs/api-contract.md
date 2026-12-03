@@ -79,3 +79,34 @@ The response contains nullable fields for sets, repetitions, duration, band resi
 ## Weekly report
 
 The `weekly_adherence` view aggregates prescribed and completed routine items by week. Symptom notes remain available separately so a report can distinguish adherence from response to exercise.
+
+
+## Voice workout sessions
+
+Apply `202611300001_voice_workout_sessions.sql` to the environment before enabling server-backed workout saves.
+
+`sessions` holds the routine ID, start and completion times, and `ended_by` (`user` or `auto`). A workout writes one `exercise_logs` row per move touched. The row carries `session_id`, `status` (`completed`, `partial`, or `skipped`), and optional `symptom_text` in the patient's words. Its summary columns contain the number of performed sets, values shared across performed sets, the highest recorded pain rating, and set notes. The first set timestamp is used for the History day.
+
+`exercise_sets` holds final per-set values. Rows include a 1-based index, skipped flag, reps or duration, each-side flag, band or paired weight and unit, pain, note, entry source, performed timestamp, and an optional link to the recording that last changed the set. Skipped sets have no performed quantity. RLS limits rows and their referenced logs and recordings to the signed-in owner.
+
+The app journals draft actions on the device. At Save to History, it uploads retained clips to the private `session-audio` bucket using stable recording IDs and then calls `POST /rest/v1/rpc/save_workout_session`:
+
+| Argument | Meaning |
+|---|---|
+| `workout_id`, `plan_id` | Stable workout UUID and the prescription snapshot's routine UUID |
+| `started`, `completed`, `ending` | Timestamps and ending source |
+| `moves`, `recordings`, `sets` | Final exercise log, audio metadata and per-set rows |
+
+The RPC derives ownership from the authenticated user and commits the session, logs, recording metadata, and sets together. Retrying the same workout UUID is idempotent. The draft stays on the phone until the server confirms. An older draft is saved against its own set timestamps, with the last journal event as the completion time, and an automatic save is retried on the next launch or day change after a failed upload. Corrections and Undo are local journal events. Hosted rows receive final values, plus retained audio, transcripts and parsed commands for review and audit.
+
+
+### Workout command interpretation
+
+The signed-in app calls `POST /functions/v1/interpret-session-command` for unresolved online requests. The version 2 body contains `transcript`, the current and last action’s move and set references, and an array of move IDs, names, tracking modes and slot counts. Supabase verifies the user and replaces the move IDs with temporary references before sending the transcript and context to OpenAI. No audio or prescribed performed values are sent to the provider.
+
+A success response contains `version: 2` and `commands` or a `clarification` with two options. A set command can include `itemID`, `count`, shared `defaults` and `sets` with per-set patches. The service validates references, values and transcript quotations before returning. The iOS client interprets missing move IDs against its local state and applies safety rules. A rejected request, unavailable service or unresolved response retains the recording for Review.
+
+Clients that send `fillsPrescriptionForSetCount: true` can receive a completed set count with no other values. The service verifies that the count comes from the transcript. The client fills in missing prescribed values and preserves any explicit values and exceptions.
+
+
+**Symptom-sheet answers.** The authenticated `interpret-session-command` endpoint also accepts `{ "mode": "safety_answer", "transcript": "…" }`. The app checks common answer phrases locally and sends only other relevant text. The function returns `{ "intent": "continue" | "end" | "unclear" }` and requires transcript evidence for actionable decisions. An unclear or failed reply leaves the sheet open.

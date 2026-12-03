@@ -28,7 +28,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>PT Tracker records voice notes so you can log an exercise hands-free.</string>
+	<string>PT Tracker records voice notes when you tap the microphone to log an exercise.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>PT Tracker converts your voice note into exercise details for you to review.</string>
 	<key>PT_USE_MOCK_DATA</key>

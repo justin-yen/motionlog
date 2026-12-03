@@ -120,6 +120,25 @@ struct VoiceLogExtraction: Codable, Equatable, Sendable {
     }
 }
 
+struct ExerciseSetResult: Codable, Sendable {
+    let index: Int
+    let skipped: Bool
+    let reps: Int?
+    let seconds: Int?
+    var bandResistance: String? = nil
+    var weightValue: Double? = nil
+    var weightUnit: WeightUnit? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case index = "set_index"
+        case skipped, reps
+        case seconds = "duration_seconds"
+        case bandResistance = "band_resistance"
+        case weightValue = "weight_value"
+        case weightUnit = "weight_unit"
+    }
+}
+
 struct ExerciseLog: Identifiable, Codable, Sendable {
     let id: UUID
     let exerciseID: UUID
@@ -134,6 +153,16 @@ struct ExerciseLog: Identifiable, Codable, Sendable {
     let painAfter: Int?
     let notes: String?
     let hasAudio: Bool
+    var routineItemID: UUID? = nil
+    var sessionID: UUID? = nil
+    var status: WorkoutLogStatus? = nil
+    var symptomText: String? = nil
+    var setResults: [ExerciseSetResult]? = nil
+
+    func matches(_ item: RoutineItem) -> Bool {
+        if let routineItemID, sessionID != nil { return routineItemID == item.id }
+        return exerciseID == item.exercise.id
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, notes
@@ -148,9 +177,15 @@ struct ExerciseLog: Identifiable, Codable, Sendable {
         case weightUnit = "weight_unit"
         case painAfter = "pain_after"
         case hasAudio = "has_audio"
+        case routineItemID = "routine_item_id"
+        case sessionID = "session_id"
+        case status
+        case symptomText = "symptom_text"
+        case setResults = "exercise_sets"
     }
 
     var summary: String {
+        if status == .skipped { return "Skipped" }
         var parts: [String] = []
         if let setsCompleted { parts.append("\(setsCompleted) sets") }
         if let repsPerSet { parts.append("\(repsPerSet) reps") }
@@ -160,7 +195,7 @@ struct ExerciseLog: Identifiable, Codable, Sendable {
             parts.append("\(weightValue.formatted()) \(weightUnit.rawValue)")
         }
         if let painAfter { parts.append("Pain \(painAfter)/10") }
-        return parts.isEmpty ? "Completed" : parts.joined(separator: " · ")
+        return parts.isEmpty ? (status == .partial ? "Partial" : "Completed") : parts.joined(separator: " · ")
     }
 }
 
