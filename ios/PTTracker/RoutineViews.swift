@@ -25,7 +25,7 @@ struct TodayRoutineView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 12) {
-                    Eyebrow(text: Self.dateLine(.now))
+                    Eyebrow(text: Self.dateLine(.now), uppercase: false)
                     Spacer(minLength: 0)
                     if let routine = model.routine, !routine.routineItems.isEmpty {
                         Button {
@@ -143,9 +143,7 @@ struct TodayRoutineView: View {
     }
 
     static func dateLine(_ date: Date) -> String {
-        let weekday = date.formatted(.dateTime.weekday(.abbreviated))
-        let monthDay = date.formatted(.dateTime.month(.abbreviated).day())
-        return "\(weekday) · \(monthDay)"
+        date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 }
 
@@ -163,7 +161,7 @@ private struct RoutineRow: View {
                         .font(.system(size: 19, weight: .heavy))
                         .tracking(-0.2)
                         .foregroundStyle(AppTheme.ink)
-                    if let summary = item.shortPrescription {
+                    if let summary = item.shortPrescription(bandSeparator: ", ") {
                         Text(summary)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppTheme.muted)
@@ -543,6 +541,10 @@ struct TodaysWorkCard: View {
 extension RoutineItem {
     /// Compact prescription for list rows, e.g. "3 × 10 · Red band" or "3 × 15 sec · 10 lb".
     var shortPrescription: String? {
+        shortPrescription(bandSeparator: " · ")
+    }
+
+    func shortPrescription(bandSeparator: String) -> String? {
         var parts: [String] = []
         if let targetSets, let targetReps {
             parts.append("\(targetSets) × \(targetReps)")
@@ -555,7 +557,10 @@ extension RoutineItem {
             parts.append("\(targetReps) reps")
         }
         if targetSets == nil, let targetDurationSeconds { parts.append(Self.durationText(targetDurationSeconds)) }
-        if let targetBandResistance { parts.append(targetBandResistance) }
+        if let targetBandResistance {
+            let band = parts.popLast().map { $0 + bandSeparator + targetBandResistance } ?? targetBandResistance
+            parts.append(band)
+        }
         if let targetWeightValue, let targetWeightUnit {
             parts.append("\(targetWeightValue.formatted()) \(targetWeightUnit.rawValue)")
         }
