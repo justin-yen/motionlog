@@ -47,6 +47,24 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(HistoryDaySnapshot.make(date: date, routine: routine, logs: []).status, .skipped)
     }
 
+    func testHistoryChecksVaryingPerSetWeightsAndDoesNotCountShortSets() {
+        let date = Date.now
+        let item = RoutineItem(id: UUID(), exercise: SampleData.standingRow, position: 0,
+                               targetSets: 2, targetReps: 10, targetWeightValue: 10, targetWeightUnit: .lb)
+        let plan = Routine(id: UUID(), scheduledFor: date, routineItems: [item])
+        var log = ExerciseLog(id: UUID(), exerciseID: item.exercise.id, exerciseName: item.exercise.name,
+                              performedAt: date, setsCompleted: 2, repsPerSet: nil, durationSeconds: nil,
+                              bandResistance: nil, weightValue: nil, weightUnit: nil, painAfter: nil,
+                              notes: nil, hasAudio: false, status: .completed)
+        log.setResults = [
+            ExerciseSetResult(index: 1, skipped: false, reps: 10, seconds: nil, weightValue: 10, weightUnit: .lb),
+            ExerciseSetResult(index: 2, skipped: false, reps: 11, seconds: nil, weightValue: 12, weightUnit: .lb),
+        ]
+        XCTAssertEqual(HistoryDaySnapshot.make(date: date, routine: plan, logs: [log]).status, .complete)
+        log.setResults?[1].weightValue = 9
+        XCTAssertEqual(HistoryDaySnapshot.make(date: date, routine: plan, logs: [log]).status, .partial)
+    }
+
     @MainActor
     func testTodayLogsReturnsEveryMatchingLogNewestFirst() throws {
         let configuration = AppConfiguration(
@@ -327,6 +345,21 @@ final class RoutineEditTests: XCTestCase {
 
         XCTAssertEqual(historyMonth.logs(on: dayTwo, calendar: calendar).map(\.id), [late.id, early.id])
         XCTAssertEqual(historyMonth.logs(on: month.start, calendar: calendar).map(\.id), [other.id])
+    }
+
+    @MainActor
+    func testPagingBeforeTheFirstPlanDoesNotShowThePresentRoutine() async throws {
+        let app = AppModel(repository: MockPTRepository())
+        await app.loadHome()
+        let month = HistoryMonth.bounds(containing: .now)
+        let previousDay = month.start.addingTimeInterval(-1)
+
+        XCTAssertNil(app.plan(for: previousDay))
+        try await app.loadHistoryMonth(containing: previousDay)
+
+        XCTAssertNotNil(app.historyMonth(containing: previousDay))
+        XCTAssertNil(app.plan(for: previousDay))
+        XCTAssertNotNil(app.plan(for: .now))
     }
 
     func testMockRepositoryOnlyReturnsLogsInsideTheRange() async throws {

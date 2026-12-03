@@ -57,11 +57,102 @@ actor SupabasePTRepository: PTRepository {
         return row.model(exerciseName: draft.exercise.name, hasAudio: draft.localAudioURL != nil)
     }
 
+    func saveWorkout(_ workout: WorkoutSave) async throws -> [ExerciseLog] {
+        guard let auth = await client.session else { throw ClientError.sessionExpired }
+        let owner = auth.userID.uuidString.lowercased()
+        let iso = ISO8601DateFormatter()
+        let logsByItem = Dictionary(uniqueKeysWithValues: workout.moves.compactMap { move in
+            move.log.routineItemID.map { ($0, move.log.id) }
+        })
+        var recordings: [[String: Any]] = []
+        for capture in workout.captures {
+            let id = capture.id.uuidString.lowercased()
+            let file = workout.audioURL(capture)
+            var uploaded = false
+            if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+                let data = try Data(contentsOf: file, options: .mappedIfSafe)
+                if !data.isEmpty {
+                    try await client.uploadAudio(data, path: "\(owner)/\(id).m4a", upsert: true)
+                    uploaded = true
+                }
+            }
+            guard uploaded || capture.transcript != nil else { continue }
+            var row: [String: Any] = ["id": id, "uploaded": uploaded]
+            row.put("exercise_log_id", logsByItem[capture.itemID]?.uuidString.lowercased())
+            row.put("transcript", capture.transcript)
+            if let interpretation = capture.interpretation {
+                row["structured_data"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(interpretation))
+            }
+            recordings.append(row)
+        }
+        let recordingIDs = Set(recordings.compactMap { $0["id"] as? String })
+        let moves = workout.moves.map { move -> [String: Any] in
+            let log = move.log
+            var row: [String: Any] = [
+                "id": log.id.uuidString.lowercased(),
+                "exercise_id": log.exerciseID.uuidString.lowercased(),
+                "performed_at": iso.string(from: log.performedAt),
+                "status": (log.status ?? .partial).rawValue
+            ]
+            row.put("routine_item_id", log.routineItemID?.uuidString.lowercased())
+            row.put("sets_completed", log.setsCompleted)
+            row.put("reps_per_set", log.repsPerSet)
+            row.put("duration_seconds", log.durationSeconds)
+            row.put("band_resistance", log.bandResistance)
+            row.put("weight_value", log.weightValue)
+            row.put("weight_unit", log.weightUnit?.rawValue)
+            row.put("pain_after", log.painAfter)
+            row.put("notes", log.notes)
+            row.put("symptom_text", log.symptomText)
+            return row
+        }
+        let sets = workout.moves.flatMap { move in
+            move.sets.map { set -> [String: Any] in
+                var row: [String: Any] = [
+                    "id": set.id.uuidString.lowercased(),
+                    "exercise_log_id": move.log.id.uuidString.lowercased(),
+                    "set_index": set.index,
+                    "skipped": set.skipped,
+                    "source": set.source.rawValue,
+                    "performed_at": iso.string(from: set.performedAt)
+                ]
+                row.put("reps", set.values.reps)
+                row.put("duration_seconds", set.values.durationSeconds)
+                row.put("each_side", set.values.eachSide)
+                row.put("band_resistance", set.values.bandResistance)
+                row.put("weight_value", set.values.weightValue)
+                row.put("weight_unit", set.values.weightUnit?.rawValue)
+                row.put("pain", set.values.pain)
+                row.put("note", set.values.note)
+                if let id = set.audioID?.uuidString.lowercased(), recordingIDs.contains(id) {
+                    row["audio_recording_id"] = id
+                }
+                return row
+            }
+        }
+        let body: [String: Any] = [
+            "workout_id": workout.id.uuidString.lowercased(),
+            "plan_id": workout.routineID.uuidString.lowercased(),
+            "started": iso.string(from: workout.startedAt),
+            "completed": iso.string(from: workout.completedAt),
+            "ending": workout.endedBy.rawValue,
+            "moves": moves, "sets": sets, "recordings": recordings
+        ]
+        _ = try await client.rest(path: "rpc/save_workout_session", method: "POST", body: body)
+        return workout.moves.map(\.log)
+    }
+
     func logs(from start: Date, to end: Date) async throws -> [ExerciseLog] {
         // A bounded range lets Postgres use the (owner_id, performed_at) index instead of reading every log.
         let iso = ISO8601DateFormatter()
         let range = "performed_at=gte.\(iso.string(from: start))&performed_at=lt.\(iso.string(from: end))"
-        let data = try await client.rest(path: "exercise_logs?select=*,exercise:exercises(name)&\(range)&order=performed_at.desc")
+        let data: Data
+        do {
+            data = try await client.rest(path: "exercise_logs?select=*,exercise:exercises(name),exercise_sets(set_index,skipped,reps,duration_seconds,band_resistance,weight_value,weight_unit)&\(range)&order=performed_at.desc")
+        } catch ClientError.server(let message) where message.contains("relationship") && message.contains("exercise_sets") {
+            // Older environments can continue using the standalone exercise log until migrated.
+            data = try await client.rest(path: "exercise_logs?select=*,exercise:exercises(name)&\(range)&order=performed_at.desc")
+        }
         return try JSONDecoder.supabase.decode([ExerciseLogRow].self, from: data).map {
             $0.model(exerciseName: $0.exercise?.name ?? "Exercise", hasAudio: false)
         }
@@ -323,6 +414,11 @@ private struct ExerciseLogRow: Decodable {
     let painAfter: Int?
     let notes: String?
     let exercise: ExerciseName?
+    let routineItemID: UUID?
+    let sessionID: UUID?
+    let status: WorkoutLogStatus?
+    let symptomText: String?
+    let setResults: [ExerciseSetResult]?
 
     enum CodingKeys: String, CodingKey {
         case id, notes, exercise
@@ -335,6 +431,11 @@ private struct ExerciseLogRow: Decodable {
         case weightValue = "weight_value"
         case weightUnit = "weight_unit"
         case painAfter = "pain_after"
+        case routineItemID = "routine_item_id"
+        case sessionID = "session_id"
+        case status
+        case symptomText = "symptom_text"
+        case setResults = "exercise_sets"
     }
 
     func model(exerciseName: String, hasAudio: Bool) -> ExerciseLog {
@@ -351,7 +452,9 @@ private struct ExerciseLogRow: Decodable {
             weightUnit: weightUnit,
             painAfter: painAfter,
             notes: notes,
-            hasAudio: hasAudio
+            hasAudio: hasAudio,
+            routineItemID: routineItemID, sessionID: sessionID, status: status,
+            symptomText: symptomText, setResults: setResults
         )
     }
 }
@@ -361,7 +464,10 @@ private extension JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let value = try decoder.singleValueContainer().decode(String.self)
-            if let date = ISO8601DateFormatter().date(from: value) { return date }
+            let iso = ISO8601DateFormatter()
+            if let date = iso.date(from: value) { return date }
+            iso.formatOptions.insert(.withFractionalSeconds)
+            if let date = iso.date(from: value) { return date }
             let day = DateFormatter()
             day.locale = Locale(identifier: "en_US_POSIX")
             day.dateFormat = "yyyy-MM-dd"

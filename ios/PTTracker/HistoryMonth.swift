@@ -24,6 +24,11 @@ struct HistoryMonth: Sendable {
         plans.plan(for: date, calendar: calendar)
     }
 
+    func replacingWorkout(_ id: UUID, with logs: [ExerciseLog]) -> Self {
+        let otherLogs = logsByDay.values.flatMap { $0 }.filter { $0.sessionID != id }
+        return Self(start: start, logs: otherLogs + logs, plans: plans)
+    }
+
     /// First instant of the month containing `date`, and of the month after it.
     static func bounds(containing date: Date, calendar: Calendar = .autoupdatingCurrent) -> (start: Date, end: Date) {
         let interval = calendar.dateInterval(of: .month, for: date)

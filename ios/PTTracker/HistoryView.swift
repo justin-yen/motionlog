@@ -23,8 +23,10 @@ struct HistoryExerciseResult: Equatable {
     let weightUnit: WeightUnit?
     let painAfter: Int?
     let notes: String?
+    let symptom: String?
+    let explicitlySkipped: Bool
 
-    init(log: ExerciseLog) {
+    init(log: ExerciseLog, symptom: String? = nil) {
         setsCompleted = log.setsCompleted
         repsPerSet = log.repsPerSet
         durationSeconds = log.durationSeconds
@@ -33,9 +35,12 @@ struct HistoryExerciseResult: Equatable {
         weightUnit = log.weightUnit
         painAfter = log.painAfter
         notes = log.notes?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        self.symptom = symptom ?? log.symptomText
+        explicitlySkipped = log.status == .skipped
     }
 
     var performedSummary: String {
+        if explicitlySkipped { return "Skipped" }
         var parts: [String] = []
         if let setsCompleted, let repsPerSet {
             parts.append("\(setsCompleted) × \(repsPerSet)")
@@ -76,37 +81,59 @@ struct HistoryDaySnapshot: Equatable {
             .sorted { $0.position < $1.position }
             .map { item in
                 let matches = dayLogs
-                    .filter { $0.exerciseID == item.exercise.id }
+                    .filter { $0.matches(item) }
                     .sorted { $0.performedAt > $1.performedAt }
                 let status: AdherenceStatus
                 let resultLog: ExerciseLog?
                 if matches.isEmpty {
                     status = .skipped
                     resultLog = nil
+                } else if matches.allSatisfy({ $0.status == .skipped }) {
+                    status = .skipped
+                    resultLog = matches.first
                 } else if let onTarget = matches.first(where: { meetsPrescription($0, item: item) }) {
                     status = .complete
                     resultLog = onTarget
                 } else {
                     status = .partial
-                    resultLog = matches.first
+                    resultLog = matches.first { $0.status != .skipped }
                 }
+                let symptoms = matches.compactMap(\.symptomText)
                 return HistoryExerciseSnapshot(
                     item: item,
                     status: status,
-                    result: resultLog.map { HistoryExerciseResult(log: $0) }
+                    result: resultLog.map { HistoryExerciseResult(log: $0, symptom: symptoms.isEmpty ? nil : symptoms.joined(separator: "; ")) }
                 )
             }
         return Self(date: calendar.startOfDay(for: date), exercises: exercises)
     }
 
     private static func meetsPrescription(_ log: ExerciseLog, item: RoutineItem) -> Bool {
+        if log.status == .skipped || log.status == .partial { return false }
+        if let sets = log.setResults, !sets.isEmpty {
+            let onTarget = sets.count { set in
+                !set.skipped && meetsTargets(WorkoutValues(
+                    reps: set.reps, durationSeconds: set.seconds,
+                    bandResistance: set.bandResistance ?? log.bandResistance,
+                    weightValue: set.weightValue ?? log.weightValue,
+                    weightUnit: set.weightUnit ?? log.weightUnit
+                ), item: item)
+            }
+            return onTarget >= item.workoutSetCount
+        }
         if let target = item.targetSets, (log.setsCompleted ?? -1) < target { return false }
-        if let target = item.targetReps, (log.repsPerSet ?? -1) < target { return false }
-        if let target = item.targetDurationSeconds, (log.durationSeconds ?? -1) < target { return false }
+        return meetsTargets(WorkoutValues(reps: log.repsPerSet, durationSeconds: log.durationSeconds,
+                                         bandResistance: log.bandResistance, weightValue: log.weightValue,
+                                         weightUnit: log.weightUnit), item: item)
+    }
+
+    private static func meetsTargets(_ values: WorkoutValues, item: RoutineItem) -> Bool {
+        if let target = item.targetReps, (values.reps ?? -1) < target { return false }
+        if let target = item.targetDurationSeconds, (values.durationSeconds ?? -1) < target { return false }
         if let target = item.targetBandResistance,
-           log.bandResistance?.localizedCaseInsensitiveCompare(target) != .orderedSame { return false }
-        if let target = item.targetWeightValue, (log.weightValue ?? -.infinity) < target { return false }
-        if let target = item.targetWeightUnit, log.weightUnit != target { return false }
+           values.bandResistance?.localizedCaseInsensitiveCompare(target) != .orderedSame { return false }
+        if let target = item.targetWeightValue, (values.weightValue ?? -.infinity) < target { return false }
+        if let target = item.targetWeightUnit, values.weightUnit != target { return false }
         return true
     }
 }
@@ -128,31 +155,35 @@ private extension String {
 
 struct HistoryView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedDate: Date?
     @State private var panelIsExpanded = false
     @State private var displayedMonth = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
+    @State private var failedMonth: Date?
+    @State private var previewMonth: Date?
+    @State private var pageOffset: CGFloat = 0
+    @State private var isSettling = false
+    @GestureState private var isSwiping = false
 
     private var calendar: Calendar { .current }
+    private var currentMonth: Date { HistoryMonth.bounds(containing: .now, calendar: calendar).start }
 
     var body: some View {
         GeometryReader { proxy in
-            // Keep every calendar week visible at the half snap point, matching 5B.
-            let halfTop = min(460, proxy.size.height * 0.59)
-            let expandedTop = proxy.size.height * 0.20
-
+            let height = proxy.size.height
+            let panelTop = panelIsExpanded ? height * 0.20 : min(460, height * 0.59)
             ZStack(alignment: .top) {
-                overview
+                overview(dayHeight: height < 610 ? 38 : 46)
 
                 if let selectedDate, model.plan(for: selectedDate) != nil {
-                    let snapshot = snapshot(for: selectedDate)
                     HistoryDayPanel(
-                        snapshot: snapshot,
+                        snapshot: snapshot(for: selectedDate),
                         isExpanded: $panelIsExpanded,
                         onClose: closePanel
                     )
                     .id(calendar.startOfDay(for: selectedDate))
-                    .frame(height: proxy.size.height - (panelIsExpanded ? expandedTop : halfTop))
-                    .offset(y: panelIsExpanded ? expandedTop : halfTop)
+                    .frame(height: height - panelTop)
+                    .offset(y: panelTop)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.985, anchor: .top)),
                         removal: .opacity
@@ -167,27 +198,55 @@ struct HistoryView: View {
         .animation(.spring(response: 0.44, dampingFraction: 0.86), value: selectedDate)
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: panelIsExpanded)
         .accessibilityAction(.escape, closePanel)
-        .task(id: displayedMonth) { await model.loadHistoryMonth(containing: displayedMonth) }
+        .task(id: model.selectedTab == .history ? displayedMonth : nil) {
+            guard model.selectedTab == .history else { return }
+            let month = displayedMonth
+            await loadMonth(month)
+            for offset in [-1, 1] {
+                guard !Task.isCancelled else { return }
+                if let adjacent = adjacentMonth(to: month, by: offset) {
+                    try? await model.loadHistoryMonth(containing: adjacent)
+                }
+            }
+        }
     }
 
-    private var overview: some View {
+    private func overview(dayHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Eyebrow(text: displayedMonth.formatted(.dateTime.month(.wide).year()))
-            DisplayTitle(text: "History.")
-                .padding(.top, 6)
+                .accessibilityIdentifier("history.month")
+            HStack {
+                DisplayTitle(text: "History.")
+                Spacer(minLength: 8)
+                monthButton("chevron.up", label: "Previous month", offset: -1)
+                    .disabled(isSettling)
+                monthButton("chevron.down", label: "Next month", offset: 1)
+                    .disabled(isSettling || displayedMonth >= currentMonth)
+                    .opacity(displayedMonth >= currentMonth ? 0.4 : 1)
+            }
+            .padding(.top, 6)
 
-            MonthCalendar(
-                month: displayedMonth,
-                today: .now,
-                selectedDate: selectedDate,
-                snapshotForDate: snapshot(for:),
-                onSelect: selectDate
-            )
+            VStack(spacing: MonthCalendar.spacing) {
+                MonthCalendar.weekdays
+                calendarPager(dayHeight: dayHeight)
+            }
             .padding(.top, 22)
 
-            monthSummary
-                .padding(.top, 22)
-                .accessibilityHidden(selectedDate != nil)
+            Group {
+                if model.historyMonth(containing: displayedMonth) != nil {
+                    monthSummary(for: displayedMonth)
+                } else if failedMonth == displayedMonth {
+                    Button("Retry loading month") {
+                        let month = displayedMonth
+                        Task { await loadMonth(month) }
+                    }
+                    .buttonStyle(SignButtonStyle(kind: .ghost))
+                } else {
+                    ProgressView("Loading month…")
+                }
+            }
+            .padding(.top, 22)
+            .accessibilityHidden(selectedDate != nil)
 
             Spacer(minLength: 0)
         }
@@ -195,8 +254,136 @@ struct HistoryView: View {
         .padding(.top, 22)
     }
 
-    private var monthSummary: some View {
-        let snapshots = elapsedDates.map(snapshot(for:))
+    private func calendarPager(dayHeight: CGFloat) -> some View {
+        // Reserve six weeks so switching months never moves the summary.
+        let height = 6 * dayHeight + 5 * MonthCalendar.spacing + 2 * MonthCalendar.outlineInset
+        return ZStack(alignment: .top) {
+            if let previewMonth {
+                let startOffset = previewMonth < displayedMonth ? -height : height
+                dateGrid(for: previewMonth, selectedDay: nil, dayHeight: dayHeight)
+                    .frame(height: height, alignment: .top)
+                    .background(AppTheme.paper)
+                    .offset(y: startOffset + pageOffset)
+                    .transition(.identity)
+                    .allowsHitTesting(false)
+                    .accessibilityRepresentation { EmptyView() }
+            }
+
+            dateGrid(for: displayedMonth, selectedDay: selectedDate, dayHeight: dayHeight)
+                .id(displayedMonth)
+                .frame(height: height, alignment: .top)
+                .background(AppTheme.paper)
+                .offset(y: pageOffset)
+                .transition(.identity)
+                .allowsHitTesting(!isSettling)
+        }
+        .frame(height: height)
+        .clipped()
+        .contentShape(Rectangle())
+        .highPriorityGesture(monthSwipe(height: height))
+        .onChange(of: isSwiping) { _, swiping in
+            if !swiping, !isSettling, pageOffset != 0 {
+                settle(on: nil, height: height)
+            }
+        }
+    }
+
+    private func dateGrid(for month: Date, selectedDay: Date?, dayHeight: CGFloat) -> some View {
+        MonthCalendar(month: month, today: .now, selectedDate: selectedDay, dayHeight: dayHeight,
+                      snapshotForDate: snapshot(for:), onSelect: selectDate)
+            .padding(.vertical, MonthCalendar.outlineInset)
+    }
+
+    private func monthButton(_ symbol: String, label: String, offset: Int) -> some View {
+        Button {
+            if let month = adjacentMonth(to: displayedMonth, by: offset) { finishPaging(to: month) }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .black))
+                .foregroundStyle(AppTheme.ink)
+                .frame(width: 36, height: 36)
+                .background(AppTheme.paper, in: Circle())
+                .overlay(Circle().strokeBorder(AppTheme.hair))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func monthSwipe(height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($isSwiping) { _, swiping, _ in swiping = true }
+            .onChanged { drag in
+                let translation = drag.translation
+                guard !isSettling, abs(translation.height) > abs(translation.width) else { return }
+                let minimum = displayedMonth < currentMonth ? -height : 0
+                pageOffset = min(max(translation.height, minimum), height)
+                previewMonth = pageOffset == 0 ? nil : adjacentMonth(to: displayedMonth, by: pageOffset > 0 ? -1 : 1)
+            }
+            .onEnded { drag in
+                guard pageOffset != 0 else { return }
+                let direction: CGFloat = pageOffset > 0 ? 1 : -1
+                let distance = abs(pageOffset)
+                let projected = max(distance, drag.predictedEndTranslation.height * direction)
+                let target = distance >= height * 0.20 && projected >= height * 0.28
+                    ? adjacentMonth(to: displayedMonth, by: direction > 0 ? -1 : 1)
+                    : nil
+                settle(on: target, height: height)
+            }
+    }
+
+    private func adjacentMonth(to month: Date, by offset: Int) -> Date? {
+        guard let adjacent = calendar.date(byAdding: .month, value: offset, to: month),
+              adjacent <= currentMonth else { return nil }
+        return adjacent
+    }
+
+    private func settle(on month: Date?, height: CGFloat) {
+        guard !isSettling else { return }
+        if reduceMotion {
+            finishPaging(to: month)
+            return
+        }
+        isSettling = true
+        let targetOffset: CGFloat = month.map { $0 < displayedMonth ? height : -height } ?? 0
+        let duration = 0.26
+        withAnimation(.easeOut(duration: duration)) {
+            pageOffset = targetOffset
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(duration))
+            finishPaging(to: month)
+        }
+    }
+
+    private func finishPaging(to month: Date?) {
+        // Recenter around the new month after its page has reached the viewport.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if let month {
+                selectedDate = nil
+                panelIsExpanded = false
+                displayedMonth = month
+            }
+            pageOffset = 0
+            previewMonth = nil
+            isSettling = false
+        }
+    }
+
+    private func loadMonth(_ month: Date) async {
+        if failedMonth == month { failedMonth = nil }
+        do {
+            try await model.loadHistoryMonth(containing: month)
+        } catch {
+            if !Task.isCancelled, displayedMonth == month { failedMonth = month }
+        }
+    }
+
+    private func monthSummary(for month: Date) -> some View {
+        let snapshots = elapsedDates(in: month).map(snapshot(for:))
         let completedDays = snapshots.count { $0.status == .complete }
         let totalMoves = snapshots.reduce(0) { $0 + $1.totalCount }
         let completedMoves = snapshots.reduce(0) { $0 + $1.completeCount }
@@ -222,8 +409,8 @@ struct HistoryView: View {
         .signCard()
     }
 
-    private var elapsedDates: [Date] {
-        guard let interval = calendar.dateInterval(of: .month, for: displayedMonth) else { return [] }
+    private func elapsedDates(in month: Date) -> [Date] {
+        guard let interval = calendar.dateInterval(of: .month, for: month) else { return [] }
         let today = calendar.startOfDay(for: .now)
         var date = interval.start
         var values: [Date] = []
@@ -269,11 +456,27 @@ private struct MonthCalendar: View {
     let month: Date
     let today: Date
     let selectedDate: Date?
+    let dayHeight: CGFloat
     let snapshotForDate: (Date) -> HistoryDaySnapshot
     let onSelect: (Date) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
+    static let spacing: CGFloat = 6
+    static let outlineInset: CGFloat = 3
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: spacing), count: 7)
     private var calendar: Calendar { .current }
+
+    static var weekdays: some View {
+        let calendar = Calendar.current
+        let symbols = calendar.veryShortWeekdaySymbols
+        return LazyVGrid(columns: columns, spacing: spacing) {
+            ForEach(0..<symbols.count, id: \.self) { index in
+                Text(symbols[(index + calendar.firstWeekday - 1) % symbols.count])
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(AppTheme.muted)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
 
     private var dates: [Date?] {
         guard let interval = calendar.dateInterval(of: .month, for: month),
@@ -287,32 +490,25 @@ private struct MonthCalendar: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 6) {
-            ForEach(Array(calendar.veryShortWeekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-                Text(symbol)
-                    .font(.system(size: 12, weight: .heavy))
-                    .foregroundStyle(AppTheme.muted)
-                    .frame(maxWidth: .infinity)
-            }
-
+        LazyVGrid(columns: Self.columns, spacing: Self.spacing) {
             ForEach(Array(dates.enumerated()), id: \.offset) { _, date in
                 if let date {
                     let isFuture = calendar.startOfDay(for: date) > calendar.startOfDay(for: today)
-                    Button {
-                        if !isFuture { onSelect(date) }
-                    } label: {
+                    let snapshot = snapshotForDate(date)
+                    Button { onSelect(date) } label: {
                         CalendarDayCell(
                             date: date,
-                            snapshot: snapshotForDate(date),
+                            snapshot: snapshot,
                             isToday: calendar.isDate(date, inSameDayAs: today),
                             isSelected: selectedDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false,
-                            isFuture: isFuture
+                            isFuture: isFuture,
+                            height: dayHeight
                         )
                     }
                     .buttonStyle(.plain)
-                    .disabled(isFuture)
+                    .disabled(isFuture || snapshot.exercises.isEmpty)
                 } else {
-                    Color.clear.frame(height: 46)
+                    Color.clear.frame(height: dayHeight)
                 }
             }
         }
@@ -325,6 +521,8 @@ private struct CalendarDayCell: View {
     let isToday: Bool
     let isSelected: Bool
     let isFuture: Bool
+    let height: CGFloat
+    private var isUnplanned: Bool { snapshot.exercises.isEmpty }
 
     var body: some View {
         ZStack {
@@ -334,7 +532,7 @@ private struct CalendarDayCell: View {
                 .strokeBorder(border, style: strokeStyle)
 
             // Today isn't over, so it never gets the missed-day strike.
-            if snapshot.status == .skipped, !isFuture, !isToday {
+            if snapshot.status == .skipped, !isFuture, !isUnplanned, !isToday {
                 Capsule().fill(AppTheme.disabled).frame(width: 24, height: 2).rotationEffect(.degrees(-35))
             }
 
@@ -348,7 +546,7 @@ private struct CalendarDayCell: View {
             }
             .foregroundStyle(foreground)
         }
-        .frame(height: 46)
+        .frame(height: height)
         .overlay {
             if isSelected {
                 RoundedRectangle(cornerRadius: 14)
@@ -363,7 +561,7 @@ private struct CalendarDayCell: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-        .accessibilityValue(isFuture ? "Future" : statusLabel)
+        .accessibilityValue(isFuture ? "Future" : isUnplanned ? "No plan" : statusLabel)
     }
 
     private var fill: Color {
@@ -378,8 +576,8 @@ private struct CalendarDayCell: View {
     }
 
     private var border: Color {
-        if isFuture { return .clear }
         if isToday { return AppTheme.ink }
+        if isFuture || isUnplanned { return .clear }
         switch snapshot.status {
         case .complete: return AppTheme.done
         case .partial: return AppTheme.done
@@ -395,6 +593,7 @@ private struct CalendarDayCell: View {
 
     private var foreground: Color {
         if isFuture { return AppTheme.disabled }
+        if isUnplanned, !isToday { return AppTheme.muted }
         return isToday || snapshot.status == .complete ? .white : AppTheme.ink
     }
 
@@ -591,6 +790,9 @@ private struct HistoryExerciseRow: View {
                             .monospacedDigit()
                     }
                     Spacer(minLength: 0)
+                    if snapshot.result?.explicitlySkipped == true {
+                        WorkoutBadge(text: "Skipped", status: .skipped)
+                    }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(AppTheme.muted)
@@ -634,6 +836,11 @@ private struct HistoryExerciseRow: View {
                 .tracking(-0.3)
                 .monospacedDigit()
 
+                if let symptom = result.symptom {
+                    Text("Symptom · “\(symptom)”")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let notes = result.notes {
                     Text("“\(notes)”")
                         .font(.system(size: 16, weight: .medium))
@@ -661,11 +868,13 @@ private struct HistoryExerciseRow: View {
             snapshot.item.exercise.name,
             snapshot.item.prescriptionSummary ?? "Complete as prescribed"
         ]
+        if snapshot.result?.explicitlySkipped == true { values.append("Skipped") }
         if isExpanded {
             if let result = snapshot.result {
                 values.append(snapshot.status == .complete ? "Done" : result.performedSummary)
                 if let pain = result.painAfter { values.append("Pain \(pain) out of 10") }
                 if let notes = result.notes { values.append(notes) }
+                if let symptom = result.symptom { values.append("Symptom, \(symptom)") }
             } else {
                 values.append("Not logged this day")
             }
@@ -674,7 +883,7 @@ private struct HistoryExerciseRow: View {
     }
 }
 
-private struct StatusMark: View {
+struct StatusMark: View {
     let status: AdherenceStatus
 
     var body: some View {
@@ -701,6 +910,7 @@ private struct StatusMark: View {
 
 struct ProfileView: View {
     @EnvironmentObject private var model: AppModel
+    @AppStorage(WorkoutFeedbackMode.key) private var workoutFeedback = WorkoutFeedbackMode.spoken
 
     var body: some View {
         ScrollView {
@@ -729,6 +939,15 @@ struct ProfileView: View {
                 }
 
                 InkRule().padding(.top, 26)
+                SignLabel("Workout feedback").padding(.top, 14)
+                Picker("Workout feedback", selection: $workoutFeedback) {
+                    ForEach(WorkoutFeedbackMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.top, 10)
+                InkRule().padding(.top, 22)
                 SignLabel("Privacy").padding(.top, 14)
 
                 infoRow(
@@ -737,6 +956,14 @@ struct ProfileView: View {
                     title: "Voice notes are kept",
                     detail: "Each recording is saved with its transcript and the values you confirmed."
                 )
+                if !model.isMockMode {
+                    infoRow(
+                        icon: "text.bubble",
+                        filled: false,
+                        title: "Workout voice processing",
+                        detail: "When MotionLog needs help interpreting a command, it sends the transcript to OpenAI through Supabase. The transcript can include pain or symptoms you mention."
+                    )
+                }
                 infoRow(
                     icon: "arrow.down.to.line",
                     filled: false,

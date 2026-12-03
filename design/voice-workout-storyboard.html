@@ -500,7 +500,7 @@ table.cmp li + li { margin-top: 4px; }
   </section>
 
   <section class="stage" id="open">
-    <div class="stage-head"><h2>Open questions for you</h2><p>Still open. Decided since: auto-advance after 10 s (A·07); skipped moves count toward “Done for today” but stay dashed in History; an unfinished workout is saved automatically to its own day; per-set storage approved (schema in docs/prds/voice-workout-session.md); spoken replies on by default.</p></div>
+    <div class="stage-head"><h2>Symptom trigger</h2><p>Decided since: auto-advance after 10 s (A·07), with a final countdown that opens Review; skipped moves count toward “Done for today” but stay dashed in History; an unfinished workout is saved automatically to its own day; per-set storage approved (schema in docs/prds/voice-workout-session.md); spoken replies on by default.</p></div>
     <ol class="open-q" id="openq"></ol>
   </section>
 </main>
@@ -913,7 +913,7 @@ const STEPS = [
   {
     n: 4, title: 'Listening',
     user: '“I did ten reps with the red band. Pain was two. Felt it more on the left side.”',
-    app: v('The mic bar turns ink with a live waveform. No words are shown while the user talks, so the screen stays calm and the ladder stays readable. A rising earcon and a light haptic mark the start. It stops on its own after about 1.2 s of silence, or on a tap.',
+    app: v('The mic bar turns ink with a live waveform. No words are shown while the user talks, so the screen stays calm and the ladder stays readable. A rising earcon and a light haptic mark the start. It stops on its own after 2 s of quiet, or on a tap.',
            'The user’s bubble builds live and the orb pulses with input level. No tap is needed: the start of speech opens the turn.',
            'The whole screen floods yellow, visible from across a room, and shows the words in giant type.'),
     note: v('The waveform alone shows the app is hearing them; what it heard appears once, in A·05, as the values it will save. Tapping again aborts.',
@@ -1015,7 +1015,7 @@ const STEPS = [
     app: v('Set 3 changes in place: 8, with the old 10 struck through. The receipt reads “Set 3 changed 10 → 8 · Undo”. No new set is added.',
            'The coach confirms the change with a before → after card.',
            'The checkpoint updates to 10 · 10 · 8 and asks again. The user says “yes” and the move is saved.'),
-    note: v('“Actually”, “no” and “I meant” all amend the last action. A named correction (“change set one of band rotations to nine”) can reach any set and shows the same diff in the receipt. Tapping the mic pauses the A·07 countdown, and a correction cancels it, so the user stays on this move and picks the next one.',
+    note: v('“Actually”, “no” and “I meant” all amend the last action. A named correction (“change set one of band rotations to nine”) can reach any set and shows the same diff in the receipt. Voice input, scrolling, and editing pause the A·07 countdown. It resumes when the interaction ends.',
             'Corrections feel natural here: the transcript shows what changed and why.',
             'Corrections are easiest before the checkpoint. After it, they go through the move list or the review.'),
     render: {
@@ -1228,7 +1228,7 @@ const DIRS = {
   A: {
     name: 'A · Set Ladder', tag: 'Tap to talk. It commits right away. Undo is always there.', pick: true,
     body: 'The user leads. One large push-to-talk bar sends each sentence, and the mic is closed the rest of the time. The screen puts the current move and a ladder of set slots first: grey targets that fill blue as work is logged. Each command commits immediately to an on-device draft, and the receipt above the mic always offers Undo and Edit. The app only listens without a tap after it asks a question.',
-    rules: [['Mic', 'Push-to-talk. Tap, speak, and it stops on silence. Hold also works.'], ['Re-arm', 'Only right after the app asks a question (which wall slide, which move, keep going), as one 6-second window.'], ['Confirm', 'Commit plus Undo. Asks only when a command is ambiguous or out of range.'], ['Hierarchy', 'Move › set ladder › last action › mic.']],
+    rules: [['Mic', 'Push-to-talk. Tap, speak, and it stops after two seconds of quiet. Hold also works.'], ['Re-arm', 'Only right after the app asks a question (which wall slide, which move, keep going), with six seconds to start answering.'], ['Confirm', 'Commit plus Undo. Asks only when a command is ambiguous or out of range.'], ['Hierarchy', 'Move › set ladder › last action › mic.']],
   },
   B: {
     name: 'B · Coach Chat', tag: 'The mic stays on. Talk naturally. Hear it read back.',
@@ -1252,7 +1252,7 @@ const CMP = [
     ['An always-on mic picks up gym chatter, music and trainers, causing false logs.', 'Privacy unease, and the mic indicator stays lit.', 'The objection window adds 3 s to every set and fails if the read-back isn’t heard.', 'The chat layout buries current-set state.'],
     ['Rigid: out-of-order moves and multi-set reports fight the script.', 'Prompts can feel naggy to experienced users.', 'An extra confirm turn for every move.', 'Auto-opening windows can catch noise.']],
   ['Technical implications',
-    ['A command schema (intent + target + values) on top of today’s extraction.', 'An event-log session draft on device, and set-level storage on the server.', 'End-of-speech detection so the mic stops on silence.', 'A local fast-path grammar for “next”, “pause”, “undo” and numbers.'],
+    ['A command schema (intent + target + values) on top of today’s extraction.', 'An event-log session draft on device, and set-level storage on the server.', 'End-of-turn detection waits for two seconds of quiet.', 'A local fast-path grammar for “next”, “pause”, “undo” and numbers.'],
     ['Continuous AVAudioEngine capture with voice-processing echo cancellation, so it doesn’t transcribe its own speech.', 'A filter for whether speech is addressed to the app; an interpreter call on every utterance (cost and latency).', 'Must stay in the foreground, with heavier battery and thermal load.'],
     ['A dialogue state machine that plans prompts.', 'Timed listen windows plus custom vocabulary (contextual strings) for short answers.', 'Still needs the free-form interpreter for everything off-script.', 'Two-level persistence: pencilled, then checkpointed.']],
   ['Phone several feet away',
@@ -1276,14 +1276,14 @@ const STATES = [
   ['idle', 'Ready', 'Yellow bar, “Tap to talk”. The only yellow on screen.', ['Visual']],
   ['listen', 'Listening', 'The bar turns ink, with a live waveform. No words are shown while talking. Starts with a rising earcon and a light tap haptic.', ['Visual', 'Earcon', 'Haptic']],
   ['think', 'Transcribing → interpreting', 'The parsed chips build up, with any note in full below them. No transcript. Under 2 s is the target; past 4 s it shows “Still working…”.', ['Visual']],
-  ['ask', 'Needs your answer', 'An ink question card with a 6-second countdown on the bar. The only automatic listen.', ['Visual', 'Voice', 'Earcon']],
+  ['ask', 'Needs your answer', 'An ink question card with six seconds to start answering. The only automatic listen.', ['Visual', 'Voice', 'Earcon']],
   ['off', 'Mic held off', 'While a sheet covers the mic bar and no question is open, and after a red-flag stop. Sheets that need voice show their own mic.', ['Visual']],
   ['err', 'Didn’t catch it', 'An error receipt with Try again and Type it. Never silent, and the audio is kept.', ['Visual', 'Voice', 'Error haptic']],
 ];
 const QA = [
   ['Entry point from Today', '<p>A <b>Start workout</b> button inside the yellow Today card. If a draft exists for today, it reads <b>Resume workout · 2 of 5</b>. Tapping a row still opens the existing one-move log.</p>', 'B and C differ only in the label and the line under it, which set expectations about the mic.'],
   ['Primary workout screen', '<ul><li>Move name and “Move 1 of 5 · Set 2 of 3”</li><li>A set ladder: grey targets, blue completed work</li><li>A routine progress bar using the History vocabulary</li><li>A last-action receipt with Undo / Edit</li><li>A mic dock with Type and Moves</li></ul>', 'B puts the transcript first; C puts one giant number first.'],
-  ['One mic control or auto re-arm?', '<p>One large <b>push-to-talk</b> control. Tap once, speak, and it ends on 1.2 s of silence. Auto re-arm happens <b>only after the app asks a question</b>, as one visible 6-second window. Continuous listening (B) is worth testing later as an opt-in when headphones with a mic are connected, which removes most of its noise and privacy risk.</p>', null],
+  ['One mic control or auto re-arm?', '<p>One large <b>push-to-talk</b> control. Tap once, speak, and it ends on 2 s of quiet. Auto re-arm happens <b>only after the app asks a question</b>, with six seconds to start answering. Continuous listening (B) is worth testing later as an opt-in when headphones with a mic are connected, which removes most of its noise and privacy risk.</p>', null],
   ['How states are communicated', '<p>On screen always, with sound and haptics layered on top. See the state cards above. Each state change has a distinct earcon, so someone who isn’t looking can follow along.</p>', null],
   ['Voice, text, haptics, or all?', '<p><b>All three, in layers.</b> The screen is the source of truth. Spoken replies are short (under 2 s), on by default, and can be set to Sounds only or Silent. Haptics help when the phone is in hand or a pocket. When VoiceOver is on, replies go through VoiceOver announcements.</p>', 'C relies more on voice; B speaks every turn.'],
   ['When is confirmation required?', '<ul><li>Ambiguous target (two moves match, or “that” is unclear)</li><li>Values that are out of range or don’t fit (100 reps against a target of 10; a weight on a band move)</li><li>Changes spanning several moves, and cancelling the workout</li><li>Any safety event</li></ul><p>Everything else commits right away, with Undo.</p>', 'B uses implicit read-back on every set; C confirms each move and every skip.'],
@@ -1293,7 +1293,7 @@ const QA = [
   ['Prescribed vs completed', '<p>Targets are outlined, with grey numbers and the word “target”. Completed work is solid blue with white numbers. Falling short is shown as a blue outline with a SHORT chip, matching History’s hit / short / skip marks.</p>', null],
   ['Speaking while the app responds', '<p>Tapping the mic cuts off the reply at once. The mic never opens while the app is speaking, so it can’t hear itself. Replies are kept under 2 s so the clash is rare.</p>', 'B allows interrupting by voice, which needs echo cancellation.'],
   ['Switching to manual input', '<p><b>Type</b> is always in the dock, and every slot can be tapped. The sheets reuse the existing Log it controls (steppers, pain scale). Manual and voice entries are saved the same way.</p>', null],
-  ['After a pain or symptom event', '<ul><li>Record the symptom in the user’s words and stop the move if asked</li><li>Hold the mic and auto-advance; show the PT’s own note for that move</li><li>Offer Continue / End; never diagnose, never change the prescription</li><li>Red-flag words lead to a stop-exercising message with emergency guidance</li><li>The symptom carries into the review and History</li></ul>', 'The trigger threshold needs clinical input (see open questions).'],
+  ['After a pain or symptom event', '<ul><li>Record the symptom in the user’s words and stop the move if asked</li><li>Hold the mic and auto-advance; show the PT’s own note for that move</li><li>Offer Continue / End; never diagnose, never change the prescription</li><li>Red-flag words lead to a stop-exercising message with emergency guidance</li><li>The symptom carries into the review and History</li></ul>', 'The symptom trigger is pain of 5/10 or more, or an explicit symptom report. The red-flag list needs clinical review before launch.'],
   ['Transcription, interpretation or connection failures', '<ul><li><b>No transcript:</b> keep the audio; show Try again / Type it</li><li><b>Unclear meaning:</b> show the transcript and ask a clarifying question or open the editor</li><li><b>Offline:</b> on-device transcription plus a local grammar for numbers, next, skip, pause and undo; anything harder is saved with its audio as “needs review” and settled in the review</li></ul><p>Nothing is ever lost.</p>', null],
 ];
 const EDGES = [
@@ -1303,7 +1303,7 @@ const EDGES = [
   { title: 'Discard workout', cap: 'The only destructive action. It always asks first, says what will be lost, and offers saving instead.', render: () => reviewScreen({ overlay: `<div class="dim"></div><div class="sheet" style="gap:12px"><div class="grab"></div><div style="font-size:26px;font-weight:800;letter-spacing:-.03em">Discard this workout?</div><div style="font-size:15px;font-weight:600;color:var(--muted);line-height:1.5">10 logged sets and your shoulder note will be deleted. This can’t be undone.</div><div class="btn ink">Save instead</div><div class="btn ghost">Discard</div></div>` }) },
 ];
 const OPENQ = [
-  ['What triggers the symptom flow?', 'Proposed: any pain of 5/10 or more, a rise of 3 or more during the session, or symptom words. Red-flag words need a clinically reviewed list before launch.'],
+  ['What triggers the symptom flow?', 'Pain of 5/10 or more, or an explicit symptom report. Red-flag words need a clinically reviewed list before launch.'],
 ];
 
 /* =========================================================

@@ -11,17 +11,25 @@
 		12F7F09EE4E4C8ACB57B5BC5 /* ExerciseLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69AD9EAE869127E7E272BFA9 /* ExerciseLogView.swift */; };
 		13ECA893B2CBF071B70C57B0 /* ExerciseLogParsingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99EBB0DCCEF324651122D0EA /* ExerciseLogParsingService.swift */; };
 		19F074B5F41C737958C036F4 /* RoutineViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC31309544EAE215E11A65C6 /* RoutineViews.swift */; };
+		1C94EB07EA6B9A0F923500D9 /* WorkoutSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10C1AC791F02B8B98FA06C6 /* WorkoutSessionTests.swift */; };
+		29219885B0872F74139B078B /* WorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7597269CE09726ECB2CF77AC /* WorkoutSession.swift */; };
 		2A78E3B0ED162B75B10EAFBC /* AppConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6336F6C1E0DCB33259EC7C2C /* AppConfiguration.swift */; };
+		2F1D573FD6D60CA116EDA790 /* WorkoutSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B6993A7579EDF35501882D5 /* WorkoutSheets.swift */; };
 		36B333381BC7824D158CDBF9 /* VoiceLogTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 523563FDF554BB99EAB5C140 /* VoiceLogTranscriber.swift */; };
+		4B4EAA9EABEBC869DFDD1438 /* WorkoutVoiceIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB02A4EEC9C03CE34164CB4D /* WorkoutVoiceIO.swift */; };
 		528B906BBC2353CFC88D5A91 /* SupabaseRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB7938A208CBDD55BFC403BC /* SupabaseRepository.swift */; };
 		62B77B4C68EE692168B0ADC4 /* HistoryMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC3A77D7C52E73107F12D88 /* HistoryMonth.swift */; };
 		74EB98481841DDD2A0647C7F /* PTTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50F8618AB578125ED997F615 /* PTTrackerApp.swift */; };
 		79DDDA54EDA7AAC862FE1A69 /* RoutineEditModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 272B749BC43522F200C56A7B /* RoutineEditModel.swift */; };
+		7E95F4A9B39E501452191EFD /* WorkoutViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82670E633C03FD109CB32587 /* WorkoutViews.swift */; };
 		820B5A5718D0BA178CA3E590 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BA4F5215C986C7E3A5ED11E /* AppTheme.swift */; };
 		84A31396E91C62B5F1F14EF6 /* Repository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 873416E508EB78CDA1336C1D /* Repository.swift */; };
 		8706CAF4A9D18C3FDEF93A8A /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B497419B6F7DDA9856AB5800 /* HistoryView.swift */; };
+		87A62FE8465A44112D259A56 /* WorkoutController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949FA31A24F83D3B9845FF77 /* WorkoutController.swift */; };
 		8E7D9311FD5ACDA576E5F02F /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0049440668398599F9E0B5E5 /* AppModel.swift */; };
+		90368BF9CCC9BDD6D2968B7E /* WorkoutSave.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4EED40A65D06BE31699EFCF /* WorkoutSave.swift */; };
 		9927A68359B1042BA9835AC1 /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE78B015F296117F6C7B354E /* ModelTests.swift */; };
+		B529703ACB2D13795A025EFF /* WorkoutInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1204258D7D93E1836574B855 /* WorkoutInterpreter.swift */; };
 		C510964D814C737FA80E0AAC /* SupabaseClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA98888F1ED714A950516E42 /* SupabaseClient.swift */; };
 		D1C65E4E4DECE35E7F691ABC /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F7DE9CD69668807A5CBC13 /* AudioRecorder.swift */; };
 		F2CCB52F356D9A66325D3847 /* RoutineEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 890608A5E388151CE9A42BC8 /* RoutineEditViews.swift */; };
@@ -40,28 +48,36 @@
 
 /* Begin PBXFileReference section */
 		0049440668398599F9E0B5E5 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		1204258D7D93E1836574B855 /* WorkoutInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutInterpreter.swift; sourceTree = "<group>"; };
 		1EC3A77D7C52E73107F12D88 /* HistoryMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryMonth.swift; sourceTree = "<group>"; };
 		272B749BC43522F200C56A7B /* RoutineEditModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineEditModel.swift; sourceTree = "<group>"; };
 		30344488D240628C92AF571C /* PTTrackerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PTTrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3B6993A7579EDF35501882D5 /* WorkoutSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSheets.swift; sourceTree = "<group>"; };
 		50F8618AB578125ED997F615 /* PTTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PTTrackerApp.swift; sourceTree = "<group>"; };
 		523563FDF554BB99EAB5C140 /* VoiceLogTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceLogTranscriber.swift; sourceTree = "<group>"; };
 		5BA4F5215C986C7E3A5ED11E /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		6336F6C1E0DCB33259EC7C2C /* AppConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfiguration.swift; sourceTree = "<group>"; };
 		63DE603AB85207019C03E2FA /* AuthViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthViews.swift; sourceTree = "<group>"; };
 		69AD9EAE869127E7E272BFA9 /* ExerciseLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLogView.swift; sourceTree = "<group>"; };
+		7597269CE09726ECB2CF77AC /* WorkoutSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSession.swift; sourceTree = "<group>"; };
 		761D7508DE4E788E0D5827B9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		82670E633C03FD109CB32587 /* WorkoutViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutViews.swift; sourceTree = "<group>"; };
 		873416E508EB78CDA1336C1D /* Repository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Repository.swift; sourceTree = "<group>"; };
 		890608A5E388151CE9A42BC8 /* RoutineEditViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineEditViews.swift; sourceTree = "<group>"; };
+		949FA31A24F83D3B9845FF77 /* WorkoutController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutController.swift; sourceTree = "<group>"; };
 		9786162D8C0B43C0B97432F8 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		99EBB0DCCEF324651122D0EA /* ExerciseLogParsingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLogParsingService.swift; sourceTree = "<group>"; };
 		9D50D6AE7C1617965374574F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B10C1AC791F02B8B98FA06C6 /* WorkoutSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionTests.swift; sourceTree = "<group>"; };
 		B1F7DE9CD69668807A5CBC13 /* AudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecorder.swift; sourceTree = "<group>"; };
 		B497419B6F7DDA9856AB5800 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		CB7938A208CBDD55BFC403BC /* SupabaseRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseRepository.swift; sourceTree = "<group>"; };
 		DC8DF6523B644779B49F9F03 /* PTTracker.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PTTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DE78B015F296117F6C7B354E /* ModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelTests.swift; sourceTree = "<group>"; };
 		E0BCE3F30CA06EE1D045A4C3 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		F4EED40A65D06BE31699EFCF /* WorkoutSave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSave.swift; sourceTree = "<group>"; };
 		FA98888F1ED714A950516E42 /* SupabaseClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClient.swift; sourceTree = "<group>"; };
+		FB02A4EEC9C03CE34164CB4D /* WorkoutVoiceIO.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutVoiceIO.swift; sourceTree = "<group>"; };
 		FC31309544EAE215E11A65C6 /* RoutineViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -70,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				DE78B015F296117F6C7B354E /* ModelTests.swift */,
+				B10C1AC791F02B8B98FA06C6 /* WorkoutSessionTests.swift */,
 			);
 			path = PTTrackerTests;
 			sourceTree = "<group>";
@@ -114,6 +131,13 @@
 				FA98888F1ED714A950516E42 /* SupabaseClient.swift */,
 				CB7938A208CBDD55BFC403BC /* SupabaseRepository.swift */,
 				523563FDF554BB99EAB5C140 /* VoiceLogTranscriber.swift */,
+				949FA31A24F83D3B9845FF77 /* WorkoutController.swift */,
+				1204258D7D93E1836574B855 /* WorkoutInterpreter.swift */,
+				F4EED40A65D06BE31699EFCF /* WorkoutSave.swift */,
+				7597269CE09726ECB2CF77AC /* WorkoutSession.swift */,
+				3B6993A7579EDF35501882D5 /* WorkoutSheets.swift */,
+				82670E633C03FD109CB32587 /* WorkoutViews.swift */,
+				FB02A4EEC9C03CE34164CB4D /* WorkoutVoiceIO.swift */,
 			);
 			path = PTTracker;
 			sourceTree = "<group>";
@@ -206,6 +230,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9927A68359B1042BA9835AC1 /* ModelTests.swift in Sources */,
+				1C94EB07EA6B9A0F923500D9 /* WorkoutSessionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -231,6 +256,13 @@
 				C510964D814C737FA80E0AAC /* SupabaseClient.swift in Sources */,
 				528B906BBC2353CFC88D5A91 /* SupabaseRepository.swift in Sources */,
 				36B333381BC7824D158CDBF9 /* VoiceLogTranscriber.swift in Sources */,
+				87A62FE8465A44112D259A56 /* WorkoutController.swift in Sources */,
+				B529703ACB2D13795A025EFF /* WorkoutInterpreter.swift in Sources */,
+				90368BF9CCC9BDD6D2968B7E /* WorkoutSave.swift in Sources */,
+				29219885B0872F74139B078B /* WorkoutSession.swift in Sources */,
+				2F1D573FD6D60CA116EDA790 /* WorkoutSheets.swift in Sources */,
+				7E95F4A9B39E501452191EFD /* WorkoutViews.swift in Sources */,
+				4B4EAA9EABEBC869DFDD1438 /* WorkoutVoiceIO.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

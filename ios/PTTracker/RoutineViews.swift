@@ -4,6 +4,14 @@ struct TodayRoutineView: View {
     @EnvironmentObject private var model: AppModel
     /// Non-nil while the plan is being edited; holds every change until Done.
     @State private var editDraft: RoutineEditDraft?
+    @State private var workoutPresentation: WorkoutPresentation?
+
+    private struct WorkoutPresentation: Identifiable {
+        let draft: WorkoutDraft
+        let review: Bool
+        let isNew: Bool
+        var id: UUID { draft.id }
+    }
 
     var body: some View {
         Group {
@@ -19,13 +27,33 @@ struct TodayRoutineView: View {
         .navigationDestination(for: RoutineItem.self) { item in
             ExerciseDetailView(itemID: item.id, fallback: item)
         }
+        .fullScreenCover(item: $workoutPresentation) { presentation in
+            WorkoutSessionView(app: model, draft: presentation.draft, openReview: presentation.review, isNew: presentation.isNew)
+        }
+        .overlay(alignment: .top) {
+            if let message = model.workoutToast {
+                Label(message, systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.heavy))
+                    .foregroundStyle(AppTheme.paper)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.ink, in: Capsule())
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .allowsHitTesting(false)
+                    .task(id: message) {
+                        try? await Task.sleep(for: .seconds(5))
+                        if !Task.isCancelled, model.workoutToast == message { model.workoutToast = nil }
+                    }
+            }
+        }
     }
 
     private var routineList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 12) {
-                    Eyebrow(text: Self.dateLine(.now))
+                    Eyebrow(text: Self.dateLine(.now), uppercase: false)
                     Spacer(minLength: 0)
                     if let routine = model.routine, !routine.routineItems.isEmpty {
                         Button {
@@ -52,7 +80,7 @@ struct TodayRoutineView: View {
                 }
                 .padding(.top, -6)
                 .padding(.bottom, -6)
-                DisplayTitle(text: isComplete ? "Done for today." : "Let’s move.")
+                DisplayTitle(text: isComplete && model.workoutDraft == nil ? "Done for today." : "Let’s move.")
                     .padding(.top, 6)
 
                 if let routine = model.routine, !routine.routineItems.isEmpty {
@@ -106,46 +134,92 @@ struct TodayRoutineView: View {
         return items.allSatisfy(model.isDone)
     }
 
+    private func openWorkout(review: Bool = false) {
+        let isNew = model.workoutDraft == nil
+        guard model.beginWorkout(), let draft = model.workoutDraft else { return }
+        workoutPresentation = WorkoutPresentation(draft: draft, review: review, isNew: isNew)
+    }
+
     @ViewBuilder
     private func summaryCard(_ routine: Routine) -> some View {
-        let total = routine.routineItems.count
-        let done = routine.routineItems.filter(model.isDone).count
-        let remaining = total - done
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                SignLabel("Today’s routine", color: isComplete ? AppTheme.paper : AppTheme.ink)
-                Text(isComplete ? "All \(total) moves logged" : "\(remaining) \(remaining == 1 ? "move" : "moves") to go")
-                    .font(.system(size: 27, weight: .heavy))
-                    .tracking(-0.8)
-                    .minimumScaleFactor(0.8)
-                    .lineLimit(1)
-                Text(isComplete ? "Nice work. It’s all in History." : (done == 0 ? "Tap a move to start" : "\(done) logged, keep going"))
-                    .font(.system(size: 15, weight: .medium))
+        if let draft = model.workoutDraft {
+            let move = draft.move(draft.current)
+            VStack(alignment: .leading, spacing: 8) {
+                let minutes = max(0, Int(Date.now.timeIntervalSince(draft.pausedAt ?? draft.lastEventAt)) / 60)
+                SignLabel("Workout in progress · paused \(minutes) min ago")
+                Text("\(draft.handledCount) of \(draft.items.count) moves done")
+                    .font(.title2.weight(.heavy))
+                Text("Next: \(draft.current.exercise.name), set \(move.nextSet(for: draft.current))")
+                    .font(.subheadline.weight(.semibold))
+                Button { openWorkout() } label: { Label("Resume workout", systemImage: "play.fill") }
+                    .buttonStyle(SignButtonStyle(kind: .ink))
+                Button("Review and save what’s done") { openWorkout(review: true) }
+                    .font(.subheadline.weight(.heavy))
+                    .underline()
+                    .frame(maxWidth: .infinity, minHeight: 38)
             }
-            .foregroundStyle(isComplete ? AppTheme.paper : AppTheme.ink)
-            Spacer(minLength: 0)
-            ZStack {
-                Circle().fill(isComplete ? AppTheme.sign : AppTheme.paper)
-                Circle().strokeBorder(AppTheme.ink, lineWidth: 2)
-                if isComplete {
-                    Image(systemName: "checkmark").font(.system(size: 32, weight: .black)).foregroundStyle(AppTheme.ink)
-                } else {
-                    Text("\(done)/\(total)")
-                        .font(.system(size: 28, weight: .heavy).monospacedDigit())
-                        .foregroundStyle(AppTheme.ink)
+            .padding(20)
+            .signCard()
+        } else {
+            let total = routine.routineItems.count
+            let done = routine.routineItems.filter(model.isDone).count
+            let remaining = total - done
+            let saved = model.savedWorkout
+            let blue = isComplete || saved != nil
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        let label = saved.map { "Workout saved · \(max(0, Int($0.elapsed) / 60)) min" } ?? "Today’s routine"
+                        SignLabel(label, color: blue ? .white : AppTheme.ink)
+                        Text(saved.map { "\($0.loggedMoves) of \($0.totalMoves) moves logged" } ??
+                             (isComplete ? "All \(total) moves logged" : "\(remaining) \(remaining == 1 ? "move" : "moves") to go"))
+                            .font(.title2.weight(.heavy))
+                            .tracking(-0.8)
+                        if let saved {
+                            Text(saved.symptoms > 0 ? "Your symptom note is in History." : "Your workout is in History.")
+                                .font(.subheadline.weight(.semibold))
+                        } else if isComplete || done > 0 {
+                            Text(isComplete ? "Nice work. It’s all in History." : "\(done) logged, keep going")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if blue {
+                        ZStack {
+                            Circle().fill(AppTheme.sign)
+                            Circle().strokeBorder(AppTheme.ink, lineWidth: 2)
+                            Image(systemName: "checkmark").font(.system(size: 32, weight: .black)).foregroundStyle(AppTheme.ink)
+                        }
+                        .frame(width: 68, height: 68)
+                        .accessibilityHidden(true)
+                    } else {
+                        Text("\(done)/\(total)")
+                            .font(.system(size: 25, weight: .heavy).monospacedDigit())
+                            .foregroundStyle(AppTheme.ink)
+                            .frame(width: 75, height: 75)
+                            .background(AppTheme.paper, in: Circle())
+                            .overlay(Circle().strokeBorder(AppTheme.ink, lineWidth: 2))
+                            .accessibilityLabel("\(done) of \(total) moves logged")
+                    }
+                }
+                if remaining > 0 {
+                    Button { openWorkout() } label: {
+                        Label("Start workout", systemImage: "mic.fill")
+                    }
+                    .buttonStyle(SignButtonStyle(kind: .ink))
+                    Text("Tap the mic and say what you did")
+                        .font(.footnote.weight(.bold))
+                        .frame(maxWidth: .infinity)
                 }
             }
-            .frame(width: isComplete ? 72 : 90, height: isComplete ? 72 : 90)
+            .foregroundStyle(blue ? .white : AppTheme.ink)
+            .padding(20)
+            .signCard(fill: blue ? AppTheme.done : AppTheme.sign)
         }
-        .padding(22)
-        .signCard(fill: isComplete ? AppTheme.done : AppTheme.sign)
-        .accessibilityElement(children: .combine)
     }
 
     static func dateLine(_ date: Date) -> String {
-        let weekday = date.formatted(.dateTime.weekday(.abbreviated))
-        let monthDay = date.formatted(.dateTime.month(.abbreviated).day())
-        return "\(weekday) · \(monthDay)"
+        date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 }
 
@@ -157,13 +231,18 @@ private struct RoutineRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
-                CheckDot(isOn: isDone)
+                if log?.status == .skipped {
+                    WorkoutMoveMark(status: .skipped)
+                        .frame(width: 36, height: 36)
+                } else {
+                    CheckDot(isOn: isDone)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.exercise.name)
                         .font(.system(size: 19, weight: .heavy))
                         .tracking(-0.2)
                         .foregroundStyle(AppTheme.ink)
-                    if let summary = item.shortPrescription {
+                    if let summary = item.shortPrescription(bandSeparator: ", ") {
                         Text(summary)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppTheme.muted)
@@ -171,7 +250,9 @@ private struct RoutineRow: View {
                 }
                 Spacer(minLength: 8)
                 // Option C: once logged, what you did replaces the chevron, in blue.
-                if let result = log?.resultSummary {
+                if log?.status == .skipped {
+                    WorkoutBadge(text: "Skipped", status: .skipped)
+                } else if let result = log?.resultSummary {
                     Text(result)
                         .font(.system(size: 20, weight: .heavy).monospacedDigit())
                         .tracking(-0.4)
@@ -191,7 +272,7 @@ private struct RoutineRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(isDone ? (log?.resultSummary.map { "Done, logged \($0)" } ?? "Done") : "Not done")
+        .accessibilityValue(log?.status == .skipped ? "Skipped" : isDone ? (log?.resultSummary.map { "Done, logged \($0)" } ?? "Done") : "Not done")
     }
 }
 
@@ -459,18 +540,24 @@ struct TodaysWorkCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(width: Self.timeWidth, alignment: .leading)
-                if hasValues {
+                if log.status == .skipped {
+                    Text("Skipped")
+                        .font(.subheadline.weight(.heavy))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .overlay(Capsule().strokeBorder(AppTheme.paper, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                } else if hasValues {
                     ForEach(columns, id: \.self) { column in
                         cell(value(for: column, in: log), column: column)
                     }
                 } else {
-                    Text("Done")
+                    Text(log.resultSummary ?? "Done")
                         .font(.system(size: 16, weight: .heavy))
                 }
                 Spacer(minLength: 0)
             }
 
-            if extraBand != nil || log.painAfter != nil || note != nil {
+            if extraBand != nil || log.painAfter != nil || note != nil || log.symptomText != nil {
                 VStack(alignment: .leading, spacing: 6) {
                     if extraBand != nil || log.painAfter != nil {
                         HStack(spacing: 8) {
@@ -487,6 +574,11 @@ struct TodaysWorkCard: View {
                                     .font(.system(size: 13, weight: .bold))
                             }
                         }
+                    }
+                    if let symptom = log.symptomText {
+                        Text("Symptom · “\(symptom)”")
+                            .font(.system(size: 13, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if let note {
                         Text("“\(note)”")
@@ -543,6 +635,10 @@ struct TodaysWorkCard: View {
 extension RoutineItem {
     /// Compact prescription for list rows, e.g. "3 × 10 · Red band" or "3 × 15 sec · 10 lb".
     var shortPrescription: String? {
+        shortPrescription(bandSeparator: " · ")
+    }
+
+    func shortPrescription(bandSeparator: String) -> String? {
         var parts: [String] = []
         if let targetSets, let targetReps {
             parts.append("\(targetSets) × \(targetReps)")
@@ -555,7 +651,10 @@ extension RoutineItem {
             parts.append("\(targetReps) reps")
         }
         if targetSets == nil, let targetDurationSeconds { parts.append(Self.durationText(targetDurationSeconds)) }
-        if let targetBandResistance { parts.append(targetBandResistance) }
+        if let targetBandResistance {
+            let band = parts.popLast().map { $0 + bandSeparator + targetBandResistance } ?? targetBandResistance
+            parts.append(band)
+        }
         if let targetWeightValue, let targetWeightUnit {
             parts.append("\(targetWeightValue.formatted()) \(targetWeightUnit.rawValue)")
         }
@@ -592,12 +691,21 @@ extension RoutineItem {
 extension ExerciseLog {
     /// Short result for the Today list's right-hand column, e.g. "3 × 8" or "50 sec".
     var resultSummary: String? {
+        if status == .skipped { return "Skipped" }
+        if let results = setResults?.sorted(by: { $0.index < $1.index }).filter({ !$0.skipped }), !results.isEmpty {
+            let values = results.map { $0.reps ?? $0.seconds }
+            if Set(values).count > 1 {
+                let summary = values.map { $0.map(String.init) ?? "–" }.joined(separator: ", ")
+                return results.contains(where: { $0.seconds != nil }) ? summary + "s" : summary
+            }
+            if let count = durationSeconds, results.count > 1 { return "\(results.count) × \(count)s" }
+        }
         if let setsCompleted, let repsPerSet { return "\(setsCompleted) × \(repsPerSet)" }
         if let durationSeconds { return RoutineItem.durationText(durationSeconds) }
         if let setsCompleted { return "\(setsCompleted) sets" }
         if let repsPerSet { return "\(repsPerSet) reps" }
         if let weightText { return weightText }
-        return "Done"
+        return status == .partial ? "Partial" : "Done"
     }
 
     /// "12 lb" when both a weight and its unit were logged.

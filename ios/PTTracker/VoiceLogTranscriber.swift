@@ -32,6 +32,22 @@ final class VoiceLogTranscriber {
 
     func transcribe(url: URL) async throws -> String {
         guard await Self.requestAuthorization() else { throw VoiceTranscriptionError.permissionDenied }
+        return try await transcribeAuthorizedRecording(url: url)
+    }
+
+    func transcribeWorkout(url: URL) async throws -> String {
+        if #available(iOS 26.0, *) {
+            // SpeechAnalyzer does not use the SFSpeechRecognizer authorization prompt.
+            return try await transcribeAuthorizedRecording(url: url)
+        }
+        #if targetEnvironment(simulator)
+        return try await Self.recognizeWithDevelopmentServer(url: url)
+        #else
+        return try await transcribe(url: url)
+        #endif
+    }
+
+    private func transcribeAuthorizedRecording(url: URL) async throws -> String {
         let transcript: String
         if #available(iOS 26.0, *) {
             do {

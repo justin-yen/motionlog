@@ -300,7 +300,7 @@ struct ExerciseLogView: View {
 
 // MARK: - Controls
 
-private struct StepperField: View {
+struct StepperField: View {
     @Binding var value: Int?
     let range: ClosedRange<Int>
     var step = 1
@@ -354,7 +354,7 @@ private struct StepperField: View {
     }
 }
 
-private struct UnitToggle: View {
+struct UnitToggle: View {
     @Binding var selection: WeightUnit
 
     var body: some View {

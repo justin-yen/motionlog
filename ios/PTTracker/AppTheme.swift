@@ -48,9 +48,10 @@ struct DisplayTitle: View {
 struct Eyebrow: View {
     let text: String
     var color: Color = AppTheme.muted
+    var uppercase = true
 
     var body: some View {
-        Text(text.uppercased())
+        Text(uppercase ? text.uppercased() : text)
             .font(AppTheme.eyebrowFont)
             .tracking(1.4)
             .foregroundStyle(color)
